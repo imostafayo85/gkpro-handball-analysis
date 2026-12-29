@@ -1,0 +1,2639 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حارس برو | BetterGK Handball Analysis</title>
+  <meta name="description" content="برنامج احترافي لتحليل مباريات كرة اليد وحراس المرمى: خريطة التصويبات، مسارات الكرات، تحليل المهاجمين، مقارنة الحراس، وتقارير الأداء." />
+  <script src="./tailwindcss.min.js"></script>
+  <style>
+  :root {
+    --background: #f4f6f9;
+    --content: #edf1f6;
+    --card: #ffffff;
+    --sidebar: #ffffff;
+    --card-border: #e2e8f0;
+    --border: #cbd5e1;
+    --foreground: #0f172a;
+    --muted-foreground: #475569;
+    --placeholder: #94a3b8;
+    --code-foreground: #0f172a;
+    --primary: #0f766e;
+    --primary-foreground: #ffffff;
+    --secondary: #e2e8f0;
+    --secondary-foreground: #0f172a;
+    --accent: #ccfbf1;
+    --link: #0284c7;
+    --success: #15803d;
+    --warning: #b45309;
+    --error: #dc2626;
+    --chart-1: #0f766e;
+    --chart-2: #2563eb;
+    --chart-3: #d97706;
+    --chart-4: #16a34a;
+    --chart-5: #dc2626;
+    --chart-6: #4f46e5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #0b1120;
+      --content: #131c2e;
+      --card: #182235;
+      --sidebar: #111827;
+      --card-border: #25334a;
+      --border: #334155;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --code-foreground: #e2e8f0;
+      --primary: #14b8a6;
+      --primary-foreground: #042f2e;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --accent: #134e4a;
+      --link: #38bdf8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --chart-1: #14b8a6;
+      --chart-2: #3b82f6;
+      --chart-3: #f59e0b;
+      --chart-4: #22c55e;
+      --chart-5: #ef4444;
+      --chart-6: #6366f1;
+    }
+  }
+  body { background-color: var(--background); color: var(--foreground); }
+  button, select, input { -webkit-tap-highlight-color: transparent; }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Interactive SVG feedback */
+    .goal-zone { transition: fill-opacity 0.16s ease, stroke 0.16s ease; cursor: pointer; }
+    .goal-zone:hover { filter: brightness(1.08); }
+    .court-surface { cursor: crosshair; }
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0.2; }
+      70% { transform: scale(1.18); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .dot-pop { transform-box: fill-box; transform-origin: center; animation: popIn 0.28s ease-out; }
+
+    /* Print / PDF report styling */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #111 !important; }
+      .print-card { border: 1px solid #d1d5db !important; box-shadow: none !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+
+  <!-- Toast notification -->
+  <div id="toast" class="no-print fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-lg text-xs font-medium bg-[var(--foreground)] text-[var(--background)] shadow-lg transition-opacity duration-200"></div>
+
+  <!-- App Shell -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-3 sm:space-y-4">
+
+    <!-- Top Header -->
+    <header class="no-print flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
+          GK
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold leading-tight truncate" data-i18n="appTitle">حارس برو — تحليل كرة اليد</h1>
+          <p class="text-xs text-[var(--muted-foreground)] truncate" id="headerMatchSubtitle">—</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <select id="activeMatchSelect" class="h-8 max-w-[190px] sm:max-w-[240px] px-2.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"></select>
+        <button id="btnQuickNewMatch" class="h-8 px-2.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition cursor-pointer whitespace-nowrap" data-i18n="newMatch">+ مباراة جديدة</button>
+        <button id="btnLangToggle" class="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-semibold hover:bg-[var(--content)] transition cursor-pointer">EN</button>
+        <button id="btnPrint" class="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-medium hover:bg-[var(--content)] transition cursor-pointer hidden sm:inline-flex items-center gap-1" data-i18n="printReport">طباعة PDF</button>
+      </div>
+    </header>
+
+    <!-- Primary Navigation Tabs -->
+    <nav class="no-print flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-[var(--border)] pb-0.5" role="tablist">
+      <button data-tab="record" class="nav-tab px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-md whitespace-nowrap transition cursor-pointer border-b-2" data-i18n="tabRecord">التسجيل المباشر</button>
+      <button data-tab="analytics" class="nav-tab px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-md whitespace-nowrap transition cursor-pointer border-b-2" data-i18n="tabAnalytics">التحليل والخرائط</button>
+      <button data-tab="scouting" class="nav-tab px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-md whitespace-nowrap transition cursor-pointer border-b-2" data-i18n="tabScouting">تحليل المهاجمين</button>
+      <button data-tab="compare" class="nav-tab px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-md whitespace-nowrap transition cursor-pointer border-b-2" data-i18n="tabCompare">مقارنة الحراس</button>
+      <button data-tab="data" class="nav-tab px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-md whitespace-nowrap transition cursor-pointer border-b-2" data-i18n="tabData">المباريات والبيانات</button>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: LIVE TAGGING / RECORD                              -->
+    <!-- ========================================================= -->
+    <section id="tab-record" class="tab-panel space-y-3 sm:space-y-4">
+
+      <!-- Scoreboard & Live Clock Strip -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5">
+        <!-- Score -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="flex items-center gap-1.5">
+            <span id="sbHomeName" class="text-xs sm:text-sm font-bold max-w-[90px] sm:max-w-[130px] truncate">—</span>
+            <button data-score="home:-1" class="w-6 h-6 rounded border border-[var(--border)] text-xs font-bold hover:bg-[var(--content)] cursor-pointer">-</button>
+            <span id="sbHomeScore" class="text-lg sm:text-xl font-extrabold tabular-nums w-7 text-center text-[var(--primary)]">0</span>
+            <button data-score="home:+1" class="w-6 h-6 rounded border border-[var(--border)] text-xs font-bold hover:bg-[var(--content)] cursor-pointer">+</button>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)] font-bold">:</span>
+          <div class="flex items-center gap-1.5">
+            <span id="sbAwayScore" class="text-lg sm:text-xl font-extrabold tabular-nums w-7 text-center text-[var(--error)]">0</span>
+            <span id="sbAwayName" class="text-xs sm:text-sm font-bold max-w-[90px] sm:max-w-[130px] truncate">—</span>
+          </div>
+        </div>
+
+        <!-- Match Clock -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <select id="clockHalf" class="h-7 px-1.5 rounded border border-[var(--border)] bg-[var(--content)] text-xs font-medium">
+            <option value="1" data-i18n="half1">شوط 1</option>
+            <option value="2" data-i18n="half2">شوط 2</option>
+            <option value="OT" data-i18n="halfOT">إضافي</option>
+          </select>
+          <button id="btnClockMinus" class="h-7 px-2 rounded border border-[var(--border)] bg-[var(--content)] text-xs font-semibold hover:opacity-80 cursor-pointer">-1m</button>
+          <span id="clockDisplay" class="font-mono text-base sm:text-lg font-bold tabular-nums px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)] min-w-[66px] text-center">00:00</span>
+          <button id="btnClockToggle" class="h-7 px-2.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 cursor-pointer" data-i18n="play">تشغيل</button>
+          <button id="btnClockPlus" class="h-7 px-2 rounded border border-[var(--border)] bg-[var(--content)] text-xs font-semibold hover:opacity-80 cursor-pointer">+1m</button>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btnQuickModeToggle" class="h-7 px-2.5 rounded border border-[var(--border)] bg-[var(--content)] text-xs font-bold hover:opacity-85 cursor-pointer transition" data-i18n="quickModeOff">⚡ التسجيل السريع</button>
+          <button id="btnToggleVideo" class="h-7 px-2.5 rounded border border-[var(--border)] bg-[var(--content)] text-xs font-medium hover:opacity-80 cursor-pointer" data-i18n="videoPanel">فيديو</button>
+          <button id="btnUndoShot" class="h-7 px-2.5 rounded border border-[var(--border)] bg-[var(--content)] text-xs font-medium hover:opacity-80 cursor-pointer" data-i18n="undo">تراجع</button>
+        </div>
+      </div>
+
+      <!-- Quick Tagging Mode Strip (visible when Quick Mode is active) -->
+      <div id="quickModeBar" class="hidden bg-[var(--card)] border-2 border-[var(--primary)] rounded-xl p-2.5 sm:p-3 space-y-2 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] whitespace-nowrap" data-i18n="qmBadge">⚡ وضع التسجيل السريع</span>
+            <span class="text-xs text-[var(--muted-foreground)] truncate" data-i18n="qmHint">اختر النتيجة ثم اضغط مباشرة على المرمى للحفظ الفوري بلمسة واحدة!</span>
+          </div>
+          <span id="qmLastBadge" class="text-xs font-semibold tabular-nums text-[var(--primary)]"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)] me-1" data-i18n="qmNextOutcome">النتيجة:</span>
+          <button data-qm-res="save" class="qm-res-btn h-9 px-3.5 rounded-lg font-bold text-xs border cursor-pointer transition" data-i18n="resSave">تصدي ✓</button>
+          <button data-qm-res="goal" class="qm-res-btn h-9 px-3.5 rounded-lg font-bold text-xs border cursor-pointer transition" data-i18n="resGoal">هدف ✕</button>
+          <button data-qm-res="post" class="qm-res-btn h-9 px-3 rounded-lg font-semibold text-xs border cursor-pointer transition" data-i18n="resPost">قائم/عارضة</button>
+          <button data-qm-res="miss" class="qm-res-btn h-9 px-3 rounded-lg font-semibold text-xs border cursor-pointer transition" data-i18n="resMiss">خارج المرمى</button>
+          <button data-qm-res="block" class="qm-res-btn h-9 px-3 rounded-lg font-semibold text-xs border cursor-pointer transition" data-i18n="resBlock">بلوك دفاعي</button>
+          <button type="button" id="btnQmAddShooter" class="h-9 px-3 rounded-lg font-bold text-xs border border-[var(--primary)] text-[var(--primary)] bg-[var(--content)] hover:opacity-85 cursor-pointer transition ms-auto whitespace-nowrap" data-i18n="quickAddPlayer">+ رقم لاعب</button>
+        </div>
+      </div>
+
+      <!-- Optional Local Video Review Drawer -->
+      <div id="videoDrawer" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold" data-i18n="videoTitle">مراجعة الفيديو وربط التوقيت (محلي 100%)</span>
+            <label class="h-7 px-2.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium inline-flex items-center cursor-pointer hover:opacity-90">
+              <span data-i18n="loadVideo">اختيار ملف فيديو</span>
+              <input id="videoFileInput" type="file" accept="video/*" class="hidden" />
+            </label>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button id="btnVidBack5" class="h-7 px-2 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer">-5s</button>
+            <button id="btnVidPlay" class="h-7 px-2.5 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer" data-i18n="playPause">تشغيل/إيقاف</button>
+            <button id="btnVidFwd5" class="h-7 px-2 rounded border border-[var(--border)] bg-[var(--content)] cursor-pointer">+5s</button>
+            <select id="videoSpeed" class="h-7 px-1.5 rounded border border-[var(--border)] bg-[var(--content)] text-xs">
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2x</option>
+            </select>
+            <span id="videoTimeBadge" class="font-mono tabular-nums px-2 py-1 rounded bg-[var(--content)] border border-[var(--card-border)]">00:00</span>
+          </div>
+        </div>
+        <div id="videoPlaceholder" class="text-xs text-[var(--muted-foreground)] bg-[var(--content)] rounded-lg p-3 text-center" data-i18n="videoHint">
+          اختر فيديو المباراة من جهازك (MP4 / WebM) — لا يُرفع إلى الإنترنت، ويُربط كل تصدي تلقائياً بلحظة الفيديو لتسهيل المراجعة.
+        </div>
+        <video id="matchVideo" class="hidden w-full max-h-[340px] rounded-lg bg-black" controls></video>
+      </div>
+
+      <!-- Main Tagging Grid: Court + Goal + Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start" id="recordMainGrid">
+
+        <!-- Interactive Half-Court (5 cols) -->
+        <div id="recordCourtCard" class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold" data-i18n="courtTitle">1. موقع التصويب (الملعب)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]" id="detectedZoneLabel">—</p>
+            </div>
+            <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+              <input id="chkShowRecentTraj" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span data-i18n="showTraj">المسارات</span>
+            </label>
+          </div>
+          <div class="w-full overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--content)]">
+            <svg id="recordCourtSvg" viewBox="0 0 360 238" class="w-full h-auto block court-surface select-none"></svg>
+          </div>
+          <!-- Quick Zone Pills -->
+          <div id="quickZonePills" class="flex flex-wrap gap-1 pt-0.5"></div>
+        </div>
+
+        <!-- Interactive Goal 3x3 (4 cols) -->
+        <div id="recordGoalCard" class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold" data-i18n="goalTitle">2. نقطة الهدف (المرمى)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]" id="detectedGoalLabel">—</p>
+            </div>
+            <button id="btnTogglePerspective" class="h-6 px-2 rounded border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer hover:opacity-80" data-i18n="viewGK">منظور الحارس</button>
+          </div>
+          <div class="w-full overflow-hidden rounded-lg border border-[var(--card-border)] bg-[var(--content)]">
+            <svg id="recordGoalSvg" viewBox="0 0 360 248" class="w-full h-auto block select-none"></svg>
+          </div>
+          <!-- Miss / Post quick strip -->
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1 pt-0.5">
+            <button data-frame="wide_l" class="frame-btn h-7 px-1 rounded border border-[var(--border)] bg-[var(--content)] text-xs hover:opacity-80 cursor-pointer" data-i18n="missL">خارج يسار</button>
+            <button data-frame="post_l" class="frame-btn h-7 px-1 rounded border border-[var(--border)] bg-[var(--content)] text-xs hover:opacity-80 cursor-pointer" data-i18n="postL">قائم يسار</button>
+            <button data-frame="bar" class="frame-btn h-7 px-1 rounded border border-[var(--border)] bg-[var(--content)] text-xs hover:opacity-80 cursor-pointer" data-i18n="crossbar">عارضة</button>
+            <button data-frame="post_r" class="frame-btn h-7 px-1 rounded border border-[var(--border)] bg-[var(--content)] text-xs hover:opacity-80 cursor-pointer" data-i18n="postR">قائم يمين</button>
+            <button data-frame="wide_r" class="frame-btn h-7 px-1 rounded border border-[var(--border)] bg-[var(--content)] text-xs hover:opacity-80 cursor-pointer" data-i18n="missR">خارج يمين</button>
+          </div>
+        </div>
+
+        <!-- Shot Details & Outcome Panel (3 cols) -->
+        <div id="recordDetailsCard" class="lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <h2 class="text-sm font-bold" data-i18n="detailsTitle">3. النتيجة والتفاصيل</h2>
+
+          <!-- Result Buttons -->
+          <div class="grid grid-cols-2 gap-1.5" id="resultButtons">
+            <button data-res="save" class="res-btn col-span-1 h-9 rounded-lg font-bold text-xs border transition cursor-pointer" data-i18n="resSave">تصدي ✓</button>
+            <button data-res="goal" class="res-btn col-span-1 h-9 rounded-lg font-bold text-xs border transition cursor-pointer" data-i18n="resGoal">هدف ✕</button>
+            <button data-res="post" class="res-btn h-8 rounded-lg font-semibold text-xs border transition cursor-pointer" data-i18n="resPost">قائم/عارضة</button>
+            <button data-res="miss" class="res-btn h-8 rounded-lg font-semibold text-xs border transition cursor-pointer" data-i18n="resMiss">خارج المرمى</button>
+            <button data-res="block" class="res-btn col-span-2 h-8 rounded-lg font-semibold text-xs border transition cursor-pointer" data-i18n="resBlock">بلوك دفاعي</button>
+          </div>
+
+          <!-- Active Goalkeeper -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-[var(--muted-foreground)] block" data-i18n="labelGK">حارس المرمى</label>
+            <div id="gkSelectorPills" class="flex flex-wrap gap-1"></div>
+          </div>
+
+          <!-- Opposing Shooter -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-[var(--muted-foreground)] block" data-i18n="labelShooter">اللاعب المصوّب (الخصم)</label>
+            <div class="flex items-center gap-1.5">
+              <select id="shooterSelect" class="flex-1 min-w-0 h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-medium"></select>
+              <button type="button" id="btnQuickAddShooter" class="h-8 px-2.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90 cursor-pointer shrink-0 whitespace-nowrap" data-i18n="quickAddShort">+ لاعب</button>
+            </div>
+          </div>
+
+          <!-- Situation & Technique -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-[var(--muted-foreground)] block" data-i18n="labelSituation">الحالة</label>
+              <select id="situationSelect" class="w-full h-8 px-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs"></select>
+            </div>
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-[var(--muted-foreground)] block" data-i18n="labelTech">نوع التصويب</label>
+              <select id="techniqueSelect" class="w-full h-8 px-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs"></select>
+            </div>
+          </div>
+
+          <!-- Custom Tags -->
+          <div class="space-y-1">
+            <label class="text-xs font-semibold text-[var(--muted-foreground)] block" data-i18n="labelTags">وسوم مخصصة (Tags)</label>
+            <div id="customTagPills" class="flex flex-wrap gap-1"></div>
+          </div>
+
+          <!-- Note -->
+          <input id="shotNoteInput" type="text" class="w-full h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" data-i18n-ph="notePh" placeholder="ملاحظة سريعة (اختياري)..." />
+
+          <!-- Save Shot CTA -->
+          <button id="btnSaveShot" class="w-full h-10 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-bold hover:opacity-90 active:scale-[0.99] transition cursor-pointer shadow-sm" data-i18n="saveShot">
+            تسجيل اللقطة
+          </button>
+
+          <!-- Mini Live Match GK Readout -->
+          <div id="liveSummaryStrip" class="grid grid-cols-4 gap-1 pt-1 border-t border-[var(--card-border)] text-center"></div>
+        </div>
+      </div>
+
+      <!-- Recent Shot Log Table -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold" data-i18n="shotLogTitle">سجل التصويبات في المباراة</h2>
+          <span id="shotLogCount" class="text-xs text-[var(--muted-foreground)] tabular-nums">0</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-1.5 px-2 text-start font-semibold" data-i18n="colTime">الوقت</th>
+                <th class="py-1.5 px-2 text-start font-semibold" data-i18n="colGK">الحارس</th>
+                <th class="py-1.5 px-2 text-start font-semibold" data-i18n="colShooter">المصوّب</th>
+                <th class="py-1.5 px-2 text-start font-semibold" data-i18n="colZone">المركز / الحالة</th>
+                <th class="py-1.5 px-2 text-start font-semibold" data-i18n="colTarget">زاوية المرمى</th>
+                <th class="py-1.5 px-2 text-start font-semibold" data-i18n="colTech">النوع</th>
+                <th class="py-1.5 px-2 text-start font-semibold" data-i18n="colResult">النتيجة</th>
+                <th class="py-1.5 px-2 text-start font-semibold" data-i18n="colNote">ملاحظات / وسوم</th>
+                <th class="py-1.5 px-2 text-end font-semibold no-print" data-i18n="colActions">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="shotLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: ANALYTICS & HEATMAPS                               -->
+    <!-- ========================================================= -->
+    <section id="tab-analytics" class="tab-panel hidden space-y-3 sm:space-y-4">
+      <!-- Filter Bar -->
+      <div class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center gap-2">
+        <select id="anaScope" class="h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-medium">
+          <option value="match" data-i18n="scopeMatch">المباراة الحالية</option>
+          <option value="all" data-i18n="scopeAll">كل المباريات</option>
+        </select>
+        <select id="anaGK" class="h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-medium"></select>
+        <select id="anaHalf" class="h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs">
+          <option value="all" data-i18n="allHalves">كل الأشواط</option>
+          <option value="1" data-i18n="half1">شوط 1</option>
+          <option value="2" data-i18n="half2">شوط 2</option>
+          <option value="OT" data-i18n="halfOT">إضافي</option>
+        </select>
+        <select id="anaSituation" class="h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs"></select>
+        <select id="anaResult" class="h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs">
+          <option value="all" data-i18n="allResults">كل النتائج</option>
+          <option value="save" data-i18n="resSave">تصدي ✓</option>
+          <option value="goal" data-i18n="resGoal">هدف ✕</option>
+          <option value="post" data-i18n="resPost">قائم/عارضة</option>
+          <option value="miss" data-i18n="resMiss">خارج المرمى</option>
+          <option value="block" data-i18n="resBlock">بلوك دفاعي</option>
+        </select>
+        <button id="btnResetAnaFilters" class="h-8 px-2.5 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--content)] cursor-pointer ms-auto" data-i18n="resetFilters">مسح الفلاتر</button>
+      </div>
+
+      <!-- KPI Row -->
+      <div id="analyticsKpis" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"></div>
+
+      <!-- Goal Heatmap & Court Trajectories -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
+        <!-- Goal Heatmap Card -->
+        <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold" data-i18n="goalHeatmapTitle">خريطة المرمى الحرارية (3×3)</h2>
+            <div class="flex items-center gap-1 bg-[var(--content)] p-0.5 rounded-lg border border-[var(--card-border)]" id="heatmapModeToggle">
+              <button data-hmode="savepct" class="hmode-btn px-2 py-1 rounded text-xs font-semibold cursor-pointer" data-i18n="hmSavePct">نسبة التصدي</button>
+              <button data-hmode="volume" class="hmode-btn px-2 py-1 rounded text-xs font-semibold cursor-pointer" data-i18n="hmVolume">الكثافة</button>
+              <button data-hmode="goals" class="hmode-btn px-2 py-1 rounded text-xs font-semibold cursor-pointer" data-i18n="hmGoals">الأهداف</button>
+              <button data-hmode="dots" class="hmode-btn px-2 py-1 rounded text-xs font-semibold cursor-pointer" data-i18n="hmDots">النقاط</button>
+            </div>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--content)] overflow-hidden">
+            <svg id="anaGoalSvg" viewBox="0 0 360 248" class="w-full h-auto block"></svg>
+          </div>
+          <div id="goalZoneLegend" class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]"></div>
+        </div>
+
+        <!-- Court Shot Chart & Trajectories Card -->
+        <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold" data-i18n="courtChartTitle">خريطة الملعب ومسارات التصويب</h2>
+            <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+              <input id="chkAnaTraj" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span data-i18n="showTrajLines">إظهار خطوط المسار</span>
+            </label>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--content)] overflow-hidden">
+            <svg id="anaCourtSvg" viewBox="0 0 360 238" class="w-full h-auto block"></svg>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[var(--success)]"></span> <span data-i18n="resSave">تصدي ✓</span></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[var(--error)]"></span> <span data-i18n="resGoal">هدف ✕</span></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)]"></span> <span data-i18n="resPost">قائم/عارضة</span></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)]"></span> <span data-i18n="resMiss">خارج المرمى</span></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[var(--chart-2)]"></span> <span data-i18n="resBlock">بلوك دفاعي</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Situation & Technique Breakdown + Time-Slice Trend -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
+        <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2.5">
+          <h3 class="text-sm font-bold" data-i18n="bySituationTitle">الأداء حسب الحالة / المسافة</h3>
+          <div id="situationBars" class="space-y-2"></div>
+        </div>
+        <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2.5">
+          <h3 class="text-sm font-bold" data-i18n="byTechTitle">الأداء حسب نوع التصويب</h3>
+          <div id="techniqueBars" class="space-y-2"></div>
+        </div>
+        <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2.5">
+          <h3 class="text-sm font-bold" data-i18n="byCourtZoneTitle">الأداء حسب مركز التصويب</h3>
+          <div id="zoneBars" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Time-slice trend SVG chart -->
+      <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold" data-i18n="trendTitle">تطوّر الأداء عبر فترات المباراة (كل 10 دقائق)</h3>
+          <div class="flex items-center gap-3 text-xs text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--success)]"></span> <span data-i18n="saves">تصديات</span></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--error)]"></span> <span data-i18n="goals">أهداف</span></span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 bg-[var(--primary)]"></span> <span data-i18n="savePct">نسبة التصدي</span></span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <svg id="trendChartSvg" viewBox="0 0 680 185" class="w-full min-w-[440px] h-auto block"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: SHOOTER SCOUTING                                   -->
+    <!-- ========================================================= -->
+    <section id="tab-scouting" class="tab-panel hidden space-y-3 sm:space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-bold" data-i18n="scoutSelectLabel">اختر مهاجم الخصم لتحليل عاداته:</span>
+          <select id="scoutShooterSelect" class="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-semibold"></select>
+          <select id="scoutScope" class="h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs">
+            <option value="all" data-i18n="scopeAll">كل المباريات</option>
+            <option value="match" data-i18n="scopeMatch">المباراة الحالية</option>
+          </select>
+        </div>
+        <span id="scoutTipBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)]"></span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+        <!-- Shooter Goal Heatmap -->
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+          <h3 class="text-sm font-bold" data-i18n="scoutGoalTitle">الزوايا المفضلة للمصوّب</h3>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--content)] overflow-hidden">
+            <svg id="scoutGoalSvg" viewBox="0 0 360 248" class="w-full h-auto block"></svg>
+          </div>
+        </div>
+        <!-- Shooter Court Origins -->
+        <div class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+          <h3 class="text-sm font-bold" data-i18n="scoutCourtTitle">أماكن انطلاق تصويباته</h3>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--content)] overflow-hidden">
+            <svg id="scoutCourtSvg" viewBox="0 0 360 238" class="w-full h-auto block"></svg>
+          </div>
+        </div>
+        <!-- Shooter Insights Card -->
+        <div class="lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3" id="scoutProfileCard"></div>
+      </div>
+
+      <!-- Shooters Ranking Table -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+        <h3 class="text-sm font-bold" data-i18n="shootersTableTitle">ملخص جميع مصوّبي الخصم</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 px-2 text-start font-semibold" data-i18n="colShooter">المصوّب</th>
+                <th class="py-2 px-2 text-start font-semibold" data-i18n="colPos">المركز / اليد</th>
+                <th class="py-2 px-2 text-center font-semibold" data-i18n="shots">تصويبات</th>
+                <th class="py-2 px-2 text-center font-semibold" data-i18n="goals">أهداف</th>
+                <th class="py-2 px-2 text-center font-semibold" data-i18n="saves">تصديات</th>
+                <th class="py-2 px-2 text-center font-semibold" data-i18n="effPct">فعالية التهديف</th>
+                <th class="py-2 px-2 text-start font-semibold" data-i18n="favCorner">أكثر زاوية استهدافاً</th>
+              </tr>
+            </thead>
+            <tbody id="scoutTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: GK COMPARISON                                      -->
+    <!-- ========================================================= -->
+    <section id="tab-compare" class="tab-panel hidden space-y-3 sm:space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)]" data-i18n="gkA">الحارس (أ)</span>
+          <select id="cmpGKA" class="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-bold"></select>
+          <span class="text-xs font-bold text-[var(--muted-foreground)]">VS</span>
+          <span class="text-xs font-semibold text-[var(--muted-foreground)]" data-i18n="gkB">الحارس (ب)</span>
+          <select id="cmpGKB" class="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-bold"></select>
+        </div>
+        <select id="cmpScope" class="h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs">
+          <option value="all" data-i18n="scopeAll">كل المباريات</option>
+          <option value="match" data-i18n="scopeMatch">المباراة الحالية</option>
+        </select>
+      </div>
+
+      <!-- Dual Goal Heatmaps -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 id="cmpTitleA" class="text-sm font-bold">—</h3>
+            <span id="cmpPctA" class="text-sm font-extrabold tabular-nums text-[var(--primary)]">0%</span>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--content)] overflow-hidden">
+            <svg id="cmpGoalA" viewBox="0 0 360 248" class="w-full h-auto block"></svg>
+          </div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 id="cmpTitleB" class="text-sm font-bold">—</h3>
+            <span id="cmpPctB" class="text-sm font-extrabold tabular-nums text-[var(--chart-2)]">0%</span>
+          </div>
+          <div class="rounded-lg border border-[var(--card-border)] bg-[var(--content)] overflow-hidden">
+            <svg id="cmpGoalB" viewBox="0 0 360 248" class="w-full h-auto block"></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Metric Comparison Bars -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+        <h3 class="text-sm font-bold" data-i18n="cmpMetricsTitle">مقارنة المؤشرات الفنية التفصيلية</h3>
+        <div id="cmpMetricsList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: MATCHES, ROSTERS, TAGS & BACKUP                    -->
+    <!-- ========================================================= -->
+    <section id="tab-data" class="tab-panel hidden space-y-3 sm:space-y-4">
+      <!-- Matches Manager -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold" data-i18n="matchesTitle">إدارة المباريات</h2>
+          <button id="btnDataNewMatch" class="h-8 px-3 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-90" data-i18n="newMatch">+ مباراة جديدة</button>
+        </div>
+        <div id="matchesList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </div>
+
+      <!-- Goalkeepers & Opposing Shooters -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
+        <!-- GKs -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+          <h3 class="text-sm font-bold" data-i18n="gksRosterTitle">قائمة حراس المرمى</h3>
+          <form id="formAddGK" class="flex flex-wrap gap-2">
+            <input id="gkNumInput" type="number" min="1" max="99" required placeholder="#" class="w-16 h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+            <input id="gkNameInput" type="text" required data-i18n-ph="gkNamePh" placeholder="اسم الحارس" class="flex-1 min-w-[140px] h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+            <button type="submit" class="h-8 px-3 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer" data-i18n="add">إضافة</button>
+          </form>
+          <div id="gkRosterList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Opposing Shooters -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+          <h3 class="text-sm font-bold" data-i18n="shootersRosterTitle">قائمة مهاجمي الخصم</h3>
+          <form id="formAddShooter" class="grid grid-cols-12 gap-2">
+            <input id="shNumInput" type="number" min="1" max="99" required placeholder="#" class="col-span-2 h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+            <input id="shNameInput" type="text" required data-i18n-ph="shNamePh" placeholder="اسم اللاعب" class="col-span-4 h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+            <select id="shPosInput" class="col-span-2 h-8 px-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs">
+              <option value="LB">LB</option><option value="CB">CB</option><option value="RB">RB</option>
+              <option value="LW">LW</option><option value="RW">RW</option><option value="PV">PV</option>
+            </select>
+            <select id="shHandInput" class="col-span-2 h-8 px-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs">
+              <option value="R" data-i18n="handR">يمين</option><option value="L" data-i18n="handL">يسار</option>
+            </select>
+            <button type="submit" class="col-span-2 h-8 px-2 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer" data-i18n="add">إضافة</button>
+          </form>
+          <div id="shooterRosterList" class="space-y-1.5 max-h-[260px] overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Custom Tags & Backup Export/Import -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+          <h3 class="text-sm font-bold" data-i18n="tagsTitle">الوسوم المخصصة للتسجيل (Custom Tags)</h3>
+          <form id="formAddTag" class="flex gap-2">
+            <input id="tagInput" type="text" required data-i18n-ph="tagPh" placeholder="مثال: تصدي بالقدم، تمركز متأخر..." class="flex-1 h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+            <button type="submit" class="h-8 px-3 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer" data-i18n="add">إضافة</button>
+          </form>
+          <div id="tagsManageList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+          <h3 class="text-sm font-bold" data-i18n="backupTitle">النسخ الاحتياطي وتصدير التقارير</h3>
+          <p class="text-xs text-[var(--muted-foreground)]" data-i18n="backupHint">جميع بياناتك محفوظة تلقائياً في متصفحك (LocalStorage). يمكنك تصدير نسخة JSON احتياطية أو ملف CSV لبرنامج Excel في أي وقت.</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnExportJSON" class="h-8 px-3 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-90" data-i18n="exportJSON">تصدير JSON</button>
+            <label class="h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-semibold inline-flex items-center cursor-pointer hover:opacity-80">
+              <span data-i18n="importJSON">استيراد JSON</span>
+              <input id="importJSONInput" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="btnExportCSV" class="h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-semibold cursor-pointer hover:opacity-80" data-i18n="exportCSV">تصدير Excel CSV</button>
+            <button id="btnLoadDemo" class="h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer hover:opacity-80" data-i18n="loadDemo">استعادة بيانات تجريبية</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- New Match Modal -->
+  <div id="newMatchModal" class="no-print fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 w-full max-w-md space-y-3 shadow-xl">
+      <h3 class="text-base font-bold" data-i18n="newMatchModalTitle">إنشاء مباراة جديدة</h3>
+      <form id="formNewMatch" class="space-y-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs text-[var(--muted-foreground)] block mb-1" data-i18n="homeTeam">فريقنا</label>
+            <input id="nmHome" type="text" required value="الأهلي" class="w-full h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+          </div>
+          <div>
+            <label class="text-xs text-[var(--muted-foreground)] block mb-1" data-i18n="awayTeam">الخصم</label>
+            <input id="nmAway" type="text" required placeholder="اسم الفريق المنافس" class="w-full h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs text-[var(--muted-foreground)] block mb-1" data-i18n="matchDate">التاريخ</label>
+            <input id="nmDate" type="date" required class="w-full h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+          </div>
+          <div>
+            <label class="text-xs text-[var(--muted-foreground)] block mb-1" data-i18n="competition">البطولة</label>
+            <input id="nmComp" type="text" placeholder="الدوري / الكأس" class="w-full h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btnCancelNewMatch" class="h-8 px-3 rounded-md border border-[var(--border)] text-xs cursor-pointer" data-i18n="cancel">إلغاء</button>
+          <button type="submit" class="h-8 px-4 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer" data-i18n="create">إنشاء وفتح</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Quick In-Match Shooter Modal -->
+  <div id="quickShooterModal" class="no-print fixed inset-0 z-50 hidden bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 w-full max-w-sm space-y-3 shadow-xl">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-base font-bold" data-i18n="qsModalTitle">تسجيل لاعب خصم سريع</h3>
+        <button type="button" id="btnCloseQS" class="w-7 h-7 rounded-md border border-[var(--border)] text-sm font-bold hover:bg-[var(--content)] cursor-pointer">×</button>
+      </div>
+      <form id="formQuickShooter" class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-[var(--muted-foreground)] block mb-1" data-i18n="qsNumberLabel">رقم القميص</label>
+          <input id="qsNum" type="number" inputmode="numeric" min="0" max="99" required placeholder="17" class="w-full h-12 px-3 rounded-lg border border-[var(--border)] bg-[var(--content)] text-2xl font-extrabold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-[var(--muted-foreground)] block mb-1.5" data-i18n="qsPosLabel">المركز</label>
+          <div id="qsPosPills" class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-qs-pos="LW" class="qs-pos-btn h-9 rounded-lg border text-xs font-bold cursor-pointer transition">LW • <span data-i18n="posLW">ج.أيسر</span></button>
+            <button type="button" data-qs-pos="LB" class="qs-pos-btn h-9 rounded-lg border text-xs font-bold cursor-pointer transition">LB • <span data-i18n="posLB">ظ.أيسر</span></button>
+            <button type="button" data-qs-pos="CB" class="qs-pos-btn h-9 rounded-lg border text-xs font-bold cursor-pointer transition">CB • <span data-i18n="posCB">ص.ألعاب</span></button>
+            <button type="button" data-qs-pos="RB" class="qs-pos-btn h-9 rounded-lg border text-xs font-bold cursor-pointer transition">RB • <span data-i18n="posRB">ظ.أيمن</span></button>
+            <button type="button" data-qs-pos="RW" class="qs-pos-btn h-9 rounded-lg border text-xs font-bold cursor-pointer transition">RW • <span data-i18n="posRW">ج.أيمن</span></button>
+            <button type="button" data-qs-pos="PV" class="qs-pos-btn h-9 rounded-lg border text-xs font-bold cursor-pointer transition">PV • <span data-i18n="posPV">دائر</span></button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-[var(--muted-foreground)] block mb-1" data-i18n="qsHandLabel">اليد المفضلة</label>
+            <div class="grid grid-cols-2 gap-1">
+              <button type="button" data-qs-hand="R" class="qs-hand-btn h-9 rounded-lg border text-xs font-bold cursor-pointer transition" data-i18n="handR">يمين</button>
+              <button type="button" data-qs-hand="L" class="qs-hand-btn h-9 rounded-lg border text-xs font-bold cursor-pointer transition" data-i18n="handL">يسار</button>
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-[var(--muted-foreground)] block mb-1" data-i18n="qsNameLabel">الاسم (اختياري)</label>
+            <input id="qsName" type="text" data-i18n-ph="qsNamePh" placeholder="تلقائي بالرقم" class="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="btnCancelQS" class="h-9 px-3 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-i18n="cancel">إلغاء</button>
+          <button type="submit" class="flex-1 h-9 px-4 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90 cursor-pointer" data-i18n="qsSubmit">إضافة واختيار فوراً</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'bettergk_ar_handball_v1';
+
+  // ---------------- I18N ----------------
+  const I18N = {
+    ar: {
+      appTitle: 'حارس برو — تحليل كرة اليد',
+      newMatch: '+ مباراة جديدة',
+      printReport: 'طباعة PDF',
+      tabRecord: 'التسجيل المباشر',
+      tabAnalytics: 'التحليل والخرائط',
+      tabScouting: 'تحليل المهاجمين',
+      tabCompare: 'مقارنة الحراس',
+      tabData: 'المباريات والبيانات',
+      half1: 'شوط 1', half2: 'شوط 2', halfOT: 'إضافي',
+      play: 'تشغيل', pause: 'إيقاف', playPause: 'تشغيل/إيقاف',
+      videoPanel: 'فيديو', undo: 'تراجع',
+      videoTitle: 'مراجعة الفيديو وربط التوقيت (محلي 100%)',
+      loadVideo: 'اختيار ملف فيديو',
+      videoHint: 'اختر فيديو المباراة من جهازك (MP4 / WebM) — لا يُرفع إلى الإنترنت، ويُربط كل تصدي تلقائياً بلحظة الفيديو لتسهيل المراجعة.',
+      courtTitle: '1. موقع التصويب (الملعب)',
+      showTraj: 'المسارات',
+      goalTitle: '2. نقطة الهدف (المرمى)',
+      viewShooter: 'منظور المصوّب',
+      viewGK: 'منظور الحارس',
+      missL: 'خارج يسار', postL: 'قائم يسار', crossbar: 'عارضة', postR: 'قائم يمين', missR: 'خارج يمين',
+      detailsTitle: '3. النتيجة والتفاصيل',
+      resSave: 'تصدي ✓', resGoal: 'هدف ✕', resPost: 'قائم/عارضة', resMiss: 'خارج المرمى', resBlock: 'بلوك دفاعي',
+      labelGK: 'حارس المرمى', labelShooter: 'اللاعب المصوّب (الخصم)',
+      labelSituation: 'الحالة', labelTech: 'نوع التصويب', labelTags: 'وسوم مخصصة (Tags)',
+      notePh: 'ملاحظة سريعة (اختياري)...',
+      saveShot: 'تسجيل اللقطة',
+      shotLogTitle: 'سجل التصويبات في المباراة',
+      colTime: 'الوقت', colGK: 'الحارس', colShooter: 'المصوّب', colZone: 'المركز / الحالة',
+      colTarget: 'زاوية المرمى', colTech: 'النوع', colResult: 'النتيجة', colNote: 'ملاحظات / وسوم', colActions: 'إجراء',
+      scopeMatch: 'المباراة الحالية', scopeAll: 'كل المباريات',
+      allHalves: 'كل الأشواط', allResults: 'كل النتائج', allGKs: 'كل الحراس', allSituations: 'كل الحالات',
+      resetFilters: 'مسح الفلاتر',
+      goalHeatmapTitle: 'خريطة المرمى الحرارية (3×3)',
+      hmSavePct: 'نسبة التصدي', hmVolume: 'الكثافة', hmGoals: 'الأهداف', hmDots: 'النقاط',
+      courtChartTitle: 'خريطة الملعب ومسارات التصويب',
+      showTrajLines: 'إظهار خطوط المسار',
+      bySituationTitle: 'الأداء حسب الحالة / المسافة',
+      byTechTitle: 'الأداء حسب نوع التصويب',
+      byCourtZoneTitle: 'الأداء حسب مركز التصويب',
+      trendTitle: 'تطوّر الأداء عبر فترات المباراة (كل 10 دقائق)',
+      saves: 'تصديات', goals: 'أهداف', shots: 'تصويبات', savePct: 'نسبة التصدي', missPost: 'خارج / قائم',
+      sot: 'داخل المرمى', effPct: 'فعالية التهديف',
+      scoutSelectLabel: 'اختر مهاجم الخصم لتحليل عاداته:',
+      scoutGoalTitle: 'الزوايا المفضلة للمصوّب',
+      scoutCourtTitle: 'أماكن انطلاق تصويباته',
+      shootersTableTitle: 'ملخص جميع مصوّبي الخصم',
+      colPos: 'المركز / اليد', favCorner: 'أكثر زاوية استهدافاً',
+      gkA: 'الحارس (أ)', gkB: 'الحارس (ب)',
+      cmpMetricsTitle: 'مقارنة المؤشرات الفنية التفصيلية',
+      matchesTitle: 'إدارة المباريات',
+      gksRosterTitle: 'قائمة حراس المرمى',
+      shootersRosterTitle: 'قائمة مهاجمي الخصم',
+      tagsTitle: 'الوسوم المخصصة للتسجيل (Custom Tags)',
+      backupTitle: 'النسخ الاحتياطي وتصدير التقارير',
+      backupHint: 'جميع بياناتك محفوظة تلقائياً في متصفحك (LocalStorage). يمكنك تصدير نسخة JSON احتياطية أو ملف CSV لبرنامج Excel في أي وقت.',
+      exportJSON: 'تصدير JSON', importJSON: 'استيراد JSON', exportCSV: 'تصدير Excel CSV', loadDemo: 'استعادة بيانات تجريبية',
+      add: 'إضافة', cancel: 'إلغاء', create: 'إنشاء وفتح', delete: 'حذف',
+      gkNamePh: 'اسم الحارس', shNamePh: 'اسم اللاعب', tagPh: 'مثال: تصدي بالقدم، تمركز متأخر...',
+      handR: 'يمين', handL: 'يسار',
+      newMatchModalTitle: 'إنشاء مباراة جديدة',
+      homeTeam: 'فريقنا', awayTeam: 'الخصم', matchDate: 'التاريخ', competition: 'البطولة',
+      msgSaved: 'تم تسجيل اللقطة ✓', msgUndone: 'تم التراجع عن آخر لقطة',
+      msgExported: 'تم التصدير بنجاح', msgImported: 'تم استيراد النسخة الاحتياطية',
+      msgInvalidJSON: 'ملف JSON غير صالح', msgActive: 'نشطة', msgSetActive: 'فتح للتحليل',
+      msgConfirmDemo: 'هل تريد استعادة البيانات التجريبية؟ سيتم استبدال البيانات الحالية.',
+      msgConfirmDelMatch: 'حذف هذه المباراة وجميع لقطاتها؟',
+      noData: 'لا توجد لقطات مطابقة للفلاتر الحالية.',
+      tipLabel: 'توصية للحارس',
+      highZones: 'الزوايا العلوية', lowZones: 'الزوايا السفلية', leftZones: 'الجانب الأيسر', rightZones: 'الجانب الأيمن',
+      overall: 'الإجمالي',
+      unknownShooter: 'غير محدد',
+      quickModeOff: '⚡ التسجيل السريع',
+      quickModeOn: '⚡ سريع: مفعّل',
+      qmBadge: '⚡ وضع التسجيل السريع',
+      qmHint: 'اختر النتيجة ثم اضغط مباشرة على المرمى للحفظ الفوري بلمسة واحدة!',
+      qmNextOutcome: 'النتيجة:',
+      qmSavedPrefix: '⚡ سُجّل:',
+      gkLeftSide: 'يسار الحارس',
+      gkRightSide: 'يمين الحارس',
+      quickAddPlayer: '+ رقم لاعب',
+      quickAddShort: '+ لاعب',
+      qsModalTitle: 'تسجيل لاعب خصم سريع',
+      qsNumberLabel: 'رقم القميص',
+      qsPosLabel: 'المركز',
+      qsHandLabel: 'اليد المفضلة',
+      qsNameLabel: 'الاسم (اختياري)',
+      qsNamePh: 'تلقائي بالرقم',
+      qsSubmit: 'إضافة واختيار فوراً',
+      posLW: 'ج.أيسر', posLB: 'ظ.أيسر', posCB: 'ص.ألعاب', posRB: 'ظ.أيمن', posRW: 'ج.أيمن', posPV: 'دائر',
+      msgPlayerAdded: 'تم إضافة واختيار اللاعب',
+      msgPlayerSelected: 'تم اختيار اللاعب المسجّل',
+      defaultPlayerName: 'لاعب'
+    },
+    en: {
+      appTitle: 'GK Pro — Handball Analysis',
+      newMatch: '+ New Match',
+      printReport: 'Print PDF',
+      tabRecord: 'Live Tagging',
+      tabAnalytics: 'Analytics & Maps',
+      tabScouting: 'Shooter Scouting',
+      tabCompare: 'GK Comparison',
+      tabData: 'Matches & Data',
+      half1: '1st Half', half2: '2nd Half', halfOT: 'OT',
+      play: 'Start', pause: 'Pause', playPause: 'Play/Pause',
+      videoPanel: 'Video', undo: 'Undo',
+      videoTitle: 'Local Video Review & Timestamp Sync (100% Private)',
+      loadVideo: 'Choose Video File',
+      videoHint: 'Load a match video (MP4 / WebM) locally — nothing is uploaded. Every shot links to the exact video timestamp.',
+      courtTitle: '1. Shot Origin (Court)',
+      showTraj: 'Trajectories',
+      goalTitle: '2. Shot Target (Goal)',
+      viewShooter: 'Shooter View',
+      viewGK: 'GK View',
+      missL: 'Wide L', postL: 'Post L', crossbar: 'Crossbar', postR: 'Post R', missR: 'Wide R',
+      detailsTitle: '3. Outcome & Details',
+      resSave: 'Save ✓', resGoal: 'Goal ✕', resPost: 'Post/Bar', resMiss: 'Miss', resBlock: 'Block',
+      labelGK: 'Goalkeeper', labelShooter: 'Opposing Shooter',
+      labelSituation: 'Situation', labelTech: 'Shot Type', labelTags: 'Custom Tags',
+      notePh: 'Quick note (optional)...',
+      saveShot: 'Record Shot',
+      shotLogTitle: 'Match Shot Log',
+      colTime: 'Time', colGK: 'GK', colShooter: 'Shooter', colZone: 'Zone / Sit.',
+      colTarget: 'Goal Zone', colTech: 'Type', colResult: 'Result', colNote: 'Notes / Tags', colActions: 'Action',
+      scopeMatch: 'Active Match', scopeAll: 'All Matches',
+      allHalves: 'All Halves', allResults: 'All Results', allGKs: 'All Goalkeepers', allSituations: 'All Situations',
+      resetFilters: 'Reset',
+      goalHeatmapTitle: 'Goal Heatmap (3×3)',
+      hmSavePct: 'Save %', hmVolume: 'Volume', hmGoals: 'Goals', hmDots: 'Shot Dots',
+      courtChartTitle: 'Court Shot Chart & Trajectories',
+      showTrajLines: 'Show trajectories',
+      bySituationTitle: 'By Situation / Distance',
+      byTechTitle: 'By Shot Type',
+      byCourtZoneTitle: 'By Court Zone',
+      trendTitle: 'Performance Trend (10-min intervals)',
+      saves: 'Saves', goals: 'Goals', shots: 'Shots', savePct: 'Save %', missPost: 'Miss / Post',
+      sot: 'On Target', effPct: 'Goal %',
+      scoutSelectLabel: 'Scout opposing shooter:',
+      scoutGoalTitle: 'Preferred Goal Targets',
+      scoutCourtTitle: 'Shot Release Locations',
+      shootersTableTitle: 'All Opposing Shooters',
+      colPos: 'Pos / Hand', favCorner: 'Top Target Zone',
+      gkA: 'Goalkeeper A', gkB: 'Goalkeeper B',
+      cmpMetricsTitle: 'Detailed Technical Comparison',
+      matchesTitle: 'Match Management',
+      gksRosterTitle: 'Goalkeepers Roster',
+      shootersRosterTitle: 'Opposing Shooters',
+      tagsTitle: 'Custom Recording Tags',
+      backupTitle: 'Backup & Export Reports',
+      backupHint: 'All records stay saved in your browser (LocalStorage). Export JSON backups or Excel CSV anytime.',
+      exportJSON: 'Export JSON', importJSON: 'Import JSON', exportCSV: 'Export CSV', loadDemo: 'Restore Demo Data',
+      add: 'Add', cancel: 'Cancel', create: 'Create & Open', delete: 'Delete',
+      gkNamePh: 'GK name', shNamePh: 'Shooter name', tagPh: 'e.g. Foot save, deep stance...',
+      handR: 'Right', handL: 'Left',
+      newMatchModalTitle: 'Create New Match',
+      homeTeam: 'Our Team', awayTeam: 'Opponent', matchDate: 'Date', competition: 'Competition',
+      msgSaved: 'Shot recorded ✓', msgUndone: 'Last shot undone',
+      msgExported: 'Exported successfully', msgImported: 'Backup imported',
+      msgInvalidJSON: 'Invalid JSON file', msgActive: 'Active', msgSetActive: 'Open',
+      msgConfirmDemo: 'Restore demo data? Current data will be replaced.',
+      msgConfirmDelMatch: 'Delete this match and all its shots?',
+      noData: 'No shots match the selected filters.',
+      tipLabel: 'GK Tip',
+      highZones: 'Top Corners', lowZones: 'Low Corners', leftZones: 'Left Side', rightZones: 'Right Side',
+      overall: 'Overall',
+      unknownShooter: 'Unknown',
+      quickModeOff: '⚡ Quick Tag',
+      quickModeOn: '⚡ Quick: ON',
+      qmBadge: '⚡ Quick Tag Mode',
+      qmHint: 'Pick outcome, then tap any goal zone to save immediately!',
+      qmNextOutcome: 'Outcome:',
+      qmSavedPrefix: '⚡ Saved:',
+      gkLeftSide: 'GK Left',
+      gkRightSide: 'GK Right',
+      quickAddPlayer: '+ Player #',
+      quickAddShort: '+ Add',
+      qsModalTitle: 'Quick Register Shooter',
+      qsNumberLabel: 'Jersey Number',
+      qsPosLabel: 'Position',
+      qsHandLabel: 'Dominant Hand',
+      qsNameLabel: 'Name (optional)',
+      qsNamePh: 'Auto by number',
+      qsSubmit: 'Add & Select Now',
+      posLW: 'LW', posLB: 'LB', posCB: 'CB', posRB: 'RB', posRW: 'RW', posPV: 'PV',
+      msgPlayerAdded: 'Player added & selected',
+      msgPlayerSelected: 'Existing player selected',
+      defaultPlayerName: 'Player'
+    }
+  };
+
+  const SITUATIONS = [
+    { id: '6m', ar: 'خط 6 متر', en: '6m Line' },
+    { id: '9m', ar: 'تصويب 9 متر', en: '9m Backcourt' },
+    { id: 'wing', ar: 'جناح', en: 'Wing' },
+    { id: 'pivot', ar: 'دائر (Pivot)', en: 'Pivot' },
+    { id: 'fb', ar: 'هجمة مرتدة (FB)', en: 'Fast Break' },
+    { id: '7m', ar: 'رمية 7 متر', en: '7m Penalty' },
+    { id: 'bt', ar: 'اختراق', en: 'Breakthrough' },
+    { id: 'empty', ar: 'مرمى خالٍ', en: 'Empty Net' }
+  ];
+
+  const TECHNIQUES = [
+    { id: 'jump', ar: 'قفز (Jump)', en: 'Jump Shot' },
+    { id: 'standing', ar: 'ثابت / من تحت', en: 'Standing' },
+    { id: 'bounce', ar: 'مرتدة (Bounce)', en: 'Bounce' },
+    { id: 'spin', ar: 'لولبية (Spin)', en: 'Spin' },
+    { id: 'lob', ar: 'ساقطة (Lob)', en: 'Lob' },
+    { id: 'hip', ar: 'من الخصر', en: 'Hip Shot' }
+  ];
+
+  const COURT_ZONES = [
+    { id: 'LW', ar: 'جناح أيسر', en: 'LW', cx: 48, cy: 52 },
+    { id: 'RW', ar: 'جناح أيمن', en: 'RW', cx: 312, cy: 52 },
+    { id: '6mL', ar: '6م يسار', en: '6m L', cx: 118, cy: 110 },
+    { id: 'PV', ar: 'دائر 6م', en: 'Pivot', cx: 180, cy: 120 },
+    { id: '6mR', ar: '6م يمين', en: '6m R', cx: 242, cy: 110 },
+    { id: '7m', ar: '7 متر', en: '7m', cx: 180, cy: 132 },
+    { id: 'LB', ar: 'ظهير أيسر 9م', en: 'LB 9m', cx: 96, cy: 174 },
+    { id: 'CB', ar: 'صانع ألعاب 9م', en: 'CB 9m', cx: 180, cy: 178 },
+    { id: 'RB', ar: 'ظهير أيمن 9م', en: 'RB 9m', cx: 264, cy: 174 },
+    { id: 'FB', ar: 'هجمة مرتدة', en: 'FB', cx: 180, cy: 100 }
+  ];
+
+  const GOAL_ZONE_LABELS = {
+    0: { ar: 'أعلى يسار', en: 'Top Left' },
+    1: { ar: 'أعلى وسط', en: 'Top Center' },
+    2: { ar: 'أعلى يمين', en: 'Top Right' },
+    3: { ar: 'وسط يسار', en: 'Mid Left' },
+    4: { ar: 'منتصف المرمى', en: 'Center' },
+    5: { ar: 'وسط يمين', en: 'Mid Right' },
+    6: { ar: 'أسفل يسار', en: 'Low Left' },
+    7: { ar: 'أسفل وسط', en: 'Low Center' },
+    8: { ar: 'أسفل يمين', en: 'Low Right' }
+  };
+
+  const FRAME_LABELS = {
+    wide_l: { ar: 'خارج يسار', en: 'Wide Left' },
+    wide_r: { ar: 'خارج يمين', en: 'Wide Right' },
+    post_l: { ar: 'قائم يسار', en: 'Left Post' },
+    post_r: { ar: 'قائم يمين', en: 'Right Post' },
+    bar: { ar: 'عارضة', en: 'Crossbar' },
+    high: { ar: 'فوق العارضة', en: 'Over Bar' }
+  };
+
+  // ---------------- DEMO DATA ----------------
+  function createDemoState() {
+    const gks = [
+      { id: 'gk1', number: 12, name: 'كريم هنداوي' },
+      { id: 'gk2', number: 88, name: 'محمد علي' }
+    ];
+    const shooters = [
+      { id: 'sh1', number: 9, name: 'أحمد هشام', pos: 'LB', hand: 'R' },
+      { id: 'sh2', number: 10, name: 'يحيى خالد', pos: 'RB', hand: 'L' },
+      { id: 'sh3', number: 24, name: 'علي زين', pos: 'CB', hand: 'R' },
+      { id: 'sh4', number: 7, name: 'أكرم يسري', pos: 'RW', hand: 'L' },
+      { id: 'sh5', number: 15, name: 'عمر الوكيل', pos: 'LW', hand: 'R' },
+      { id: 'sh6', number: 89, name: 'محمد ممدوح', pos: 'PV', hand: 'R' }
+    ];
+    const tags = ['تصدي بالقدم', 'توقع ممتاز', 'تمركز متقدم', 'تصدي حاسم', 'بدون تغطية دفاعية', 'ارتداد للخصم'];
+    const match1Id = 'm1';
+    const match2Id = 'm2';
+
+    const shotsM1 = [
+      // (sec, half, gk, sh, cx, cy, zone, gx, gy, gz, frame, res, sit, tech, tags, note)
+      [75, '1', 'gk1', 'sh1', 98, 172, 'LB', 0.16, 0.80, 6, null, 'save', '9m', 'jump', ['تصدي بالقدم'], ''],
+      [152, '1', 'gk1', 'sh4', 316, 56, 'RW', 0.85, 0.19, 2, null, 'goal', 'wing', 'spin', ['بدون تغطية دفاعية'], 'زاوية صعبة'],
+      [230, '1', 'gk1', 'sh6', 184, 122, 'PV', 0.22, 0.76, 6, null, 'save', 'pivot', 'bounce', ['توقع ممتاز'], ''],
+      [310, '1', 'gk1', 'sh2', 262, 168, 'RB', 0.82, 0.79, 8, null, 'goal', '9m', 'jump', [], ''],
+      [405, '1', 'gk1', 'sh3', 176, 176, 'CB', 0.48, 0.18, 1, null, 'save', '9m', 'jump', [], ''],
+      [498, '1', 'gk1', 'sh5', 45, 58, 'LW', 0.84, 0.84, 8, null, 'save', 'wing', 'lob', ['توقع ممتاز'], ''],
+      [580, '1', 'gk1', 'sh1', 105, 164, 'LB', 0.14, 0.22, 0, null, 'goal', '9m', 'jump', [], ''],
+      [660, '1', 'gk1', 'sh2', 180, 132, '7m', 0.18, 0.78, 6, null, 'save', '7m', 'standing', ['تصدي حاسم'], 'ركلة جزاء'],
+      [755, '1', 'gk1', 'sh4', 302, 62, 'RW', 0.50, 0.0, null, 'bar', 'post', 'wing', 'spin', [], ''],
+      [840, '1', 'gk1', 'sh6', 172, 118, 'PV', 0.80, 0.20, 2, null, 'goal', 'pivot', 'jump', [], ''],
+      [940, '1', 'gk1', 'sh3', 194, 102, 'FB', 0.20, 0.82, 6, null, 'goal', 'fb', 'standing', [], 'هجمة سريعة'],
+      [1020, '1', 'gk1', 'sh1', 92, 180, 'LB', 0.86, 0.75, 8, null, 'save', '9m', 'bounce', [], ''],
+      [1110, '1', 'gk1', 'sh2', 255, 178, 'RB', 0.18, 0.24, 0, null, 'block', '9m', 'jump', [], 'بلوك من الدفاع'],
+      [1190, '1', 'gk1', 'sh5', 52, 54, 'LW', 0.15, 0.17, 0, null, 'goal', 'wing', 'lob', [], ''],
+      [1290, '1', 'gk1', 'sh6', 192, 120, 'PV', 0.49, 0.80, 7, null, 'save', 'pivot', 'standing', ['تصدي بالقدم'], ''],
+      [1370, '1', 'gk1', 'sh4', 310, 50, 'RW', 0.20, 0.50, 3, null, 'save', 'wing', 'bounce', [], ''],
+      [1480, '1', 'gk1', 'sh1', 100, 166, 'LB', 0.82, 0.18, 2, null, 'goal', '9m', 'jump', [], ''],
+      [1560, '1', 'gk1', 'sh3', 166, 174, 'CB', 0.99, 0.5, null, 'wide_r', 'miss', '9m', 'hip', [], 'خارج المرمى'],
+      [1650, '1', 'gk1', 'sh2', 270, 160, 'RB', 0.19, 0.82, 6, null, 'save', 'bt', 'jump', ['توقع ممتاز'], ''],
+      [1740, '1', 'gk1', 'sh5', 55, 62, 'LW', 0.84, 0.24, 2, null, 'goal', 'wing', 'jump', [], ''],
+      // Second Half — GK2 enters for half 2!
+      [1860, '2', 'gk2', 'sh1', 96, 176, 'LB', 0.18, 0.78, 6, null, 'goal', '9m', 'jump', [], ''],
+      [1940, '2', 'gk2', 'sh2', 260, 168, 'RB', 0.80, 0.82, 8, null, 'save', '9m', 'bounce', ['تصدي بالقدم'], ''],
+      [2040, '2', 'gk2', 'sh6', 178, 122, 'PV', 0.16, 0.22, 0, null, 'save', 'pivot', 'standing', ['تصدي حاسم'], ''],
+      [2130, '2', 'gk2', 'sh4', 308, 56, 'RW', 0.84, 0.78, 8, null, 'goal', 'wing', 'spin', [], ''],
+      [2230, '2', 'gk2', 'sh3', 182, 182, 'CB', 0.22, 0.18, 0, null, 'goal', '9m', 'jump', [], ''],
+      [2320, '2', 'gk2', 'sh1', 112, 146, 'LB', 0.48, 0.50, 4, null, 'save', 'bt', 'standing', ['تمركز متقدم'], ''],
+      [2410, '2', 'gk2', 'sh5', 46, 54, 'LW', 0.82, 0.86, 8, null, 'save', 'wing', 'lob', [], ''],
+      [2510, '2', 'gk2', 'sh2', 180, 132, '7m', 0.84, 0.16, 2, null, 'goal', '7m', 'standing', [], ''],
+      [2600, '2', 'gk2', 'sh6', 188, 118, 'PV', 0.19, 0.80, 6, null, 'goal', '6m', 'bounce', [], ''],
+      [2690, '2', 'gk2', 'sh4', 318, 60, 'RW', 0.0, 0.45, null, 'post_l', 'post', 'wing', 'spin', [], ''],
+      [2780, '2', 'gk2', 'sh3', 170, 102, 'FB', 0.78, 0.78, 8, null, 'save', 'fb', 'bounce', ['تصدي حاسم'], ''],
+      [2870, '2', 'gk2', 'sh1', 90, 174, 'LB', 0.18, 0.82, 6, null, 'goal', '9m', 'hip', [], ''],
+      [2960, '2', 'gk2', 'sh2', 268, 176, 'RB', 0.52, 0.20, 1, null, 'save', '9m', 'jump', [], ''],
+      [3050, '2', 'gk2', 'sh6', 168, 116, 'PV', 0.80, 0.52, 5, null, 'goal', 'pivot', 'standing', [], ''],
+      [3140, '2', 'gk2', 'sh5', 50, 60, 'LW', 0.16, 0.80, 6, null, 'save', 'wing', 'bounce', [], ''],
+      [3230, '2', 'gk2', 'sh1', 102, 162, 'LB', 0.82, 0.20, 2, null, 'goal', '9m', 'jump', [], ''],
+      [3320, '2', 'gk2', 'sh4', 306, 54, 'RW', 0.18, 0.78, 6, null, 'save', 'wing', 'jump', ['توقع ممتاز'], ''],
+      [3410, '2', 'gk2', 'sh3', 180, 132, '7m', 0.20, 0.18, 0, null, 'save', '7m', 'standing', ['تصدي حاسم'], ''],
+      [3490, '2', 'gk2', 'sh2', 252, 166, 'RB', 0.15, 0.50, 3, null, 'block', '9m', 'jump', [], ''],
+      [3555, '2', 'gk2', 'sh1', 104, 170, 'LB', 0.84, 0.82, 8, null, 'goal', '9m', 'jump', [], '']
+    ];
+
+    const shotsM2 = [
+      [120, '1', 'gk1', 'sh2', 260, 170, 'RB', 0.82, 0.80, 8, null, 'save', '9m', 'jump', [], ''],
+      [290, '1', 'gk1', 'sh1', 96, 174, 'LB', 0.16, 0.76, 6, null, 'goal', '9m', 'jump', [], ''],
+      [540, '1', 'gk1', 'sh4', 312, 54, 'RW', 0.84, 0.22, 2, null, 'save', 'wing', 'spin', [], ''],
+      [810, '1', 'gk1', 'sh6', 182, 120, 'PV', 0.52, 0.82, 7, null, 'goal', 'pivot', 'bounce', [], ''],
+      [1120, '1', 'gk2', 'sh3', 178, 176, 'CB', 0.18, 0.22, 0, null, 'save', '9m', 'hip', [], ''],
+      [1980, '2', 'gk2', 'sh1', 180, 132, '7m', 0.16, 0.82, 6, null, 'save', '7m', 'standing', ['تصدي حاسم'], ''],
+      [2340, '2', 'gk2', 'sh2', 266, 162, 'RB', 0.80, 0.22, 2, null, 'goal', 'bt', 'jump', [], ''],
+      [2780, '2', 'gk2', 'sh5', 48, 56, 'LW', 0.20, 0.80, 6, null, 'save', 'wing', 'lob', [], ''],
+      [3180, '2', 'gk1', 'sh4', 308, 58, 'RW', 0.82, 0.82, 8, null, 'save', 'wing', 'bounce', ['تصدي بالقدم'], ''],
+      [3450, '2', 'gk1', 'sh6', 180, 118, 'PV', 0.18, 0.20, 0, null, 'goal', '6m', 'standing', [], '']
+    ];
+
+    const mapShots = (arr, mid) => arr.map((r, i) => ({
+      id: `${mid}_s${i + 1}`,
+      matchId: mid,
+      timeSec: r[0],
+      videoTime: r[0],
+      half: r[1],
+      gkId: r[2],
+      shooterId: r[3],
+      cx: r[4], cy: r[5], zone: r[6],
+      gx: r[7], gy: r[8], goalZone: r[9], frame: r[10],
+      result: r[11], situation: r[12], technique: r[13],
+      tags: r[14], note: r[15]
+    }));
+
+    return {
+      lang: 'ar',
+      perspective: 'gk', // default: Goalkeeper's perspective
+      gkDefaultApplied: true,
+      quickMode: false,
+      activeMatchId: match1Id,
+      matches: [
+        { id: match1Id, home: 'الأهلي', away: 'الزمالك', date: '2026-12-18', competition: 'دوري المحترفين', homeScore: 28 },
+        { id: match2Id, home: 'الأهلي', away: 'سبورتنج', date: '2026-12-11', competition: 'كأس مصر', homeScore: 31 }
+      ],
+      gks,
+      shooters,
+      tags,
+      shots: [...mapShots(shotsM1, match1Id), ...mapShots(shotsM2, match2Id)]
+    };
+  }
+
+  // ---------------- STATE ----------------
+  let state = loadState();
+  let activeTab = 'record';
+  let heatmapMode = 'savepct'; // 'savepct' | 'volume' | 'goals' | 'dots'
+  let clockRunning = false;
+  let clockInterval = null;
+  let currentClockSec = 0;
+
+  // Draft shot selection in Record tab
+  let draft = {
+    cx: 180, cy: 172, zone: 'CB',
+    gx: 0.18, gy: 0.80, goalZone: 6, frame: null,
+    result: 'save',
+    gkId: state.gks[0]?.id || '',
+    shooterId: state.shooters[0]?.id || '',
+    situation: '9m',
+    technique: 'jump',
+    tags: [],
+    note: ''
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.matches) && Array.isArray(parsed.shots)) {
+          if (!parsed.gkDefaultApplied) {
+            parsed.perspective = 'gk';
+            parsed.gkDefaultApplied = true;
+          }
+          if (typeof parsed.quickMode !== 'boolean') parsed.quickMode = false;
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return createDemoState();
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  // ---------------- HELPERS ----------------
+  const t = (key) => (I18N[state.lang] && I18N[state.lang][key]) || key;
+  const $ = (id) => document.getElementById(id);
+
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => el.classList.add('hidden'), 2200);
+  }
+
+  function getActiveMatch() {
+    return state.matches.find(m => m.id === state.activeMatchId) || state.matches[0];
+  }
+
+  function getGKName(id) {
+    const g = state.gks.find(x => x.id === id);
+    return g ? `#${g.number} ${g.name}` : '—';
+  }
+
+  function getShooter(id) {
+    return state.shooters.find(x => x.id === id) || null;
+  }
+
+  function getShooterLabel(id) {
+    const s = getShooter(id);
+    return s ? `#${s.number} ${s.name}` : t('unknownShooter');
+  }
+
+  function getSitLabel(id) {
+    const item = SITUATIONS.find(s => s.id === id);
+    return item ? item[state.lang] : id;
+  }
+
+  function getTechLabel(id) {
+    const item = TECHNIQUES.find(s => s.id === id);
+    return item ? item[state.lang] : id;
+  }
+
+  function getZoneLabel(id) {
+    const item = COURT_ZONES.find(z => z.id === id);
+    return item ? item[state.lang] : id;
+  }
+
+  function getGoalZoneDisplayLabel(rawGz) {
+    if (rawGz == null) return '—';
+    const dIdx = dispGoalZone(rawGz);
+    return GOAL_ZONE_LABELS[dIdx]?.[state.lang] || `Z${dIdx + 1}`;
+  }
+
+  function getGoalTargetLabel(shot) {
+    if (shot.frame) return FRAME_LABELS[shot.frame]?.[state.lang] || shot.frame;
+    if (shot.goalZone != null) return getGoalZoneDisplayLabel(shot.goalZone);
+    return '—';
+  }
+
+  function resultColorVar(res) {
+    switch (res) {
+      case 'save': return 'var(--success)';
+      case 'goal': return 'var(--error)';
+      case 'post': return 'var(--warning)';
+      case 'block': return 'var(--chart-2)';
+      default: return 'var(--muted-foreground)';
+    }
+  }
+
+  function resultBadgeHtml(res) {
+    const labels = { save: t('resSave'), goal: t('resGoal'), post: t('resPost'), miss: t('resMiss'), block: t('resBlock') };
+    const col = resultColorVar(res);
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap" style="color:${col}; border-color:${col}; background: color-mix(in srgb, ${col} 12%, transparent);">${labels[res] || res}</span>`;
+  }
+
+  // Flip gx horizontally when viewing from GK perspective
+  function dispX(gx) {
+    return state.perspective === 'gk' ? (1 - gx) : gx;
+  }
+  function dispGoalZone(gz) {
+    if (gz == null) return null;
+    if (state.perspective !== 'gk') return gz;
+    const row = Math.floor(gz / 3);
+    const col = gz % 3;
+    return row * 3 + (2 - col);
+  }
+  function rawGoalZoneFromDisp(dispGz) {
+    if (state.perspective !== 'gk') return dispGz;
+    const row = Math.floor(dispGz / 3);
+    const col = dispGz % 3;
+    return row * 3 + (2 - col);
+  }
+
+  function calcStats(shots) {
+    const total = shots.length;
+    const saves = shots.filter(s => s.result === 'save').length;
+    const goals = shots.filter(s => s.result === 'goal').length;
+    const posts = shots.filter(s => s.result === 'post').length;
+    const misses = shots.filter(s => s.result === 'miss').length;
+    const blocks = shots.filter(s => s.result === 'block').length;
+    const sot = saves + goals;
+    const savePct = sot > 0 ? Math.round((saves / sot) * 100) : 0;
+    const effPct = sot > 0 ? Math.round((goals / sot) * 100) : 0;
+    return { total, saves, goals, posts, misses, blocks, sot, savePct, effPct };
+  }
+
+  // Auto-detect handball zone from half-court coordinates (viewBox 360x238, goal center 180,18, 16px/m)
+  function detectCourtZone(cx, cy) {
+    if (cy < 92 && cx < 95) return { zone: 'LW', sit: 'wing' };
+    if (cy < 92 && cx > 265) return { zone: 'RW', sit: 'wing' };
+    const dx = Math.max(0, Math.abs(cx - 180) - 24);
+    const dist = Math.hypot(dx, cy - 18); // px from goalposts (6m = 96, 9m = 144)
+    if (dist <= 112) {
+      if (cx < 145) return { zone: '6mL', sit: '6m' };
+      if (cx > 215) return { zone: '6mR', sit: '6m' };
+      return { zone: 'PV', sit: 'pivot' };
+    }
+    if (Math.abs(cx - 180) < 22 && cy >= 118 && cy <= 145) return { zone: '7m', sit: '7m' };
+    if (cx < 142) return { zone: 'LB', sit: '9m' };
+    if (cx > 218) return { zone: 'RB', sit: '9m' };
+    return { zone: 'CB', sit: '9m' };
+  }
+
+  // ---------------- SVG: HANDBALL HALF-COURT ----------------
+  function buildCourtBaseSVG() {
+    // Exact IHF half-court at 16px/m: width 20m (x=20..340), goal y=18, posts 156..204, 6m r=96, 9m r=144
+    return `
+      <!-- Subtle court floor -->
+      <rect x="0" y="0" width="360" height="238" fill="var(--content)" />
+      <rect x="20" y="18" width="320" height="208" fill="var(--card)" stroke="var(--foreground)" stroke-opacity="0.55" stroke-width="1.8" />
+
+      <!-- 9m Free-throw dashed arc (exact intersection with sidelines at x=20/340, y=65.3) -->
+      <path d="M 20 65.3 A 144 144 0 0 0 156 162 L 204 162 A 144 144 0 0 0 340 65.3"
+            fill="none" stroke="var(--muted-foreground)" stroke-width="1.4" stroke-dasharray="6,5" stroke-opacity="0.8" />
+
+      <!-- 6m Goal Area (filled tinted arc) -->
+      <path d="M 60 18 A 96 96 0 0 0 156 114 L 204 114 A 96 96 0 0 0 300 18 Z"
+            fill="var(--primary)" fill-opacity="0.12" stroke="var(--primary)" stroke-opacity="0.65" stroke-width="1.8" />
+
+      <!-- 4m GK restraining line -->
+      <line x1="176" y1="82" x2="184" y2="82" stroke="var(--foreground)" stroke-opacity="0.6" stroke-width="1.6" />
+
+      <!-- 7m Penalty mark -->
+      <line x1="172" y1="130" x2="188" y2="130" stroke="var(--error)" stroke-width="2.2" />
+      <text x="193" y="133" font-size="11" fill="var(--muted-foreground)" font-weight="600">7m</text>
+
+      <!-- Subtle distance labels -->
+      <text x="30" y="110" font-size="11" fill="var(--muted-foreground)" opacity="0.7">6m</text>
+      <text x="30" y="158" font-size="11" fill="var(--muted-foreground)" opacity="0.7">9m</text>
+
+      <!-- Goal (3m wide: x=156..204) -->
+      <rect x="156" y="7" width="48" height="11" fill="none" stroke="var(--error)" stroke-width="2.4" />
+      <line x1="156" y1="12" x2="204" y2="12" stroke="var(--error)" stroke-opacity="0.4" stroke-width="0.8" />
+    `;
+  }
+
+  function renderCourtWithShots(svgEl, shots, opts = {}) {
+    const showTraj = opts.showTraj !== false;
+    const interactive = !!opts.interactive;
+    let html = buildCourtBaseSVG();
+
+    // Draw trajectory lines (court release -> goal line position)
+    if (showTraj) {
+      shots.forEach(s => {
+        const targetX = s.frame === 'wide_l' ? 140
+          : s.frame === 'wide_r' ? 220
+          : s.frame === 'post_l' ? 156
+          : s.frame === 'post_r' ? 204
+          : 156 + (s.gx ?? 0.5) * 48;
+        const col = resultColorVar(s.result);
+        html += `<line x1="${s.cx}" y1="${s.cy}" x2="${targetX.toFixed(1)}" y2="18" stroke="${col}" stroke-opacity="0.35" stroke-width="1.4" />`;
+      });
+    }
+
+    // Draw shot origin dots
+    shots.forEach(s => {
+      const col = resultColorVar(s.result);
+      html += `<circle cx="${s.cx}" cy="${s.cy}" r="${opts.dotR || 4.8}" fill="${col}" fill-opacity="0.88" stroke="var(--card)" stroke-width="1.2">
+        <title>${getShooterLabel(s.shooterId)} • ${getSitLabel(s.situation)} • ${getGoalTargetLabel(s)} (${fmtTime(s.timeSec)})</title>
+      </circle>`;
+    });
+
+    // Draft active marker + live preview trajectory
+    if (interactive && draft) {
+      const targetX = draft.frame === 'wide_l' ? 140
+        : draft.frame === 'wide_r' ? 220
+        : draft.frame === 'post_l' ? 156
+        : draft.frame === 'post_r' ? 204
+        : 156 + (draft.gx ?? 0.5) * 48;
+      html += `
+        <line x1="${draft.cx}" y1="${draft.cy}" x2="${targetX.toFixed(1)}" y2="18" stroke="var(--primary)" stroke-width="2.2" stroke-dasharray="5,3" />
+        <circle cx="${targetX.toFixed(1)}" cy="18" r="3.5" fill="var(--primary)" />
+        <circle class="dot-pop" cx="${draft.cx}" cy="${draft.cy}" r="10" fill="var(--primary)" fill-opacity="0.22" stroke="var(--primary)" stroke-width="2.2" />
+        <circle cx="${draft.cx}" cy="${draft.cy}" r="4" fill="var(--primary)" />
+      `;
+    }
+
+    svgEl.innerHTML = html;
+  }
+
+  // ---------------- SVG: HANDBALL GOAL (3x3) ----------------
+  function buildGoalFrameSVG() {
+    // 3m x 2m exact ratio: x=45..315 (270px), y=42..222 (180px)
+    let stripes = '';
+    // Crossbar stripes (15 segments across 270px -> 18px)
+    for (let i = 0; i < 15; i++) {
+      const fill = i % 2 === 0 ? 'var(--error)' : 'var(--card)';
+      stripes += `<rect x="${45 + i * 18}" y="30" width="18" height="12" fill="${fill}" stroke="var(--border)" stroke-width="0.6" />`;
+    }
+    // Posts stripes (10 segments down 180px -> 18px)
+    for (let i = 0; i < 10; i++) {
+      const fill = i % 2 === 0 ? 'var(--error)' : 'var(--card)';
+      stripes += `<rect x="33" y="${42 + i * 18}" width="12" height="18" fill="${fill}" stroke="var(--border)" stroke-width="0.6" />`;
+      stripes += `<rect x="315" y="${42 + i * 18}" width="12" height="18" fill="${fill}" stroke="var(--border)" stroke-width="0.6" />`;
+    }
+    // Corner joints
+    stripes += `<rect x="33" y="30" width="12" height="12" fill="var(--error)" />`;
+    stripes += `<rect x="315" y="30" width="12" height="12" fill="var(--error)" />`;
+
+    // Subtle net lines
+    let net = '';
+    for (let x = 60; x < 315; x += 15) {
+      net += `<line x1="${x}" y1="42" x2="${x}" y2="222" stroke="var(--border)" stroke-width="0.5" stroke-opacity="0.55" />`;
+    }
+    for (let y = 57; y < 222; y += 15) {
+      net += `<line x1="45" y1="${y}" x2="315" y2="${y}" stroke="var(--border)" stroke-width="0.5" stroke-opacity="0.55" />`;
+    }
+
+    return `
+      <rect x="0" y="0" width="360" height="248" fill="var(--content)" />
+      <!-- Floor line -->
+      <line x1="12" y1="223" x2="348" y2="223" stroke="var(--border)" stroke-width="2" />
+      <!-- Perspective label -->
+      <text x="180" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="var(--muted-foreground)">${state.perspective === 'gk' ? t('viewGK') : t('viewShooter')}</text>
+      <!-- Net background -->
+      <rect x="45" y="42" width="270" height="180" fill="var(--card)" />
+      ${net}
+      ${stripes}
+    `;
+  }
+
+  function renderRecordGoalSVG() {
+    const svg = $('recordGoalSvg');
+    let html = buildGoalFrameSVG();
+    const cellW = 90, cellH = 60;
+
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        const dispIdx = row * 3 + col;
+        const rawIdx = rawGoalZoneFromDisp(dispIdx);
+        const x = 45 + col * cellW;
+        const y = 42 + row * cellH;
+        const isSel = !draft.frame && draft.goalZone === rawIdx;
+        html += `
+          <rect class="goal-zone" data-goal-zone="${rawIdx}" x="${x}" y="${y}" width="${cellW}" height="${cellH}"
+                fill="${isSel ? 'var(--primary)' : 'transparent'}" fill-opacity="${isSel ? '0.24' : '0'}"
+                stroke="var(--border)" stroke-width="${isSel ? '2.2' : '1'}" />
+          <text x="${x + cellW / 2}" y="${y + cellH / 2 + 4}" text-anchor="middle" font-size="12" font-weight="600"
+                fill="${isSel ? 'var(--primary)' : 'var(--muted-foreground)'}" opacity="${isSel ? '1' : '0.82'}" pointer-events="none">
+            ${GOAL_ZONE_LABELS[dispIdx]?.[state.lang] || (dispIdx + 1)}
+          </text>
+        `;
+      }
+    }
+
+    if (state.perspective === 'gk') {
+      html += `
+        <text x="50" y="241" text-anchor="start" font-size="12" font-weight="600" fill="var(--muted-foreground)">${t('gkLeftSide')}</text>
+        <text x="310" y="241" text-anchor="end" font-size="12" font-weight="600" fill="var(--muted-foreground)">${t('gkRightSide')}</text>
+      `;
+    }
+
+    // Active target marker
+    if (!draft.frame) {
+      const mx = 45 + dispX(draft.gx) * 270;
+      const my = 42 + draft.gy * 180;
+      const col = resultColorVar(draft.result);
+      html += `
+        <circle class="dot-pop" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="10" fill="${col}" fill-opacity="0.28" stroke="${col}" stroke-width="2.5" pointer-events="none" />
+        <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4" fill="${col}" pointer-events="none" />
+      `;
+    } else {
+      const framePos = {
+        wide_l: [16, 130], wide_r: [344, 130],
+        post_l: [39, 125], post_r: [321, 125],
+        bar: [180, 36], high: [180, 14]
+      }[draft.frame] || [180, 36];
+      html += `<circle class="dot-pop" cx="${framePos[0]}" cy="${framePos[1]}" r="9" fill="var(--warning)" stroke="var(--card)" stroke-width="2" />`;
+    }
+
+    svg.innerHTML = html;
+  }
+
+  function renderGoalHeatmapSVG(svgEl, shots, mode = 'savepct') {
+    let html = buildGoalFrameSVG();
+    const cellW = 90, cellH = 60;
+
+    // Aggregate per raw goal zone 0..8
+    const zones = Array.from({ length: 9 }, () => ({ saves: 0, goals: 0, total: 0 }));
+    shots.forEach(s => {
+      if (s.frame || s.goalZone == null) return;
+      const z = zones[s.goalZone];
+      if (!z) return;
+      z.total++;
+      if (s.result === 'save') z.saves++;
+      else if (s.result === 'goal') z.goals++;
+    });
+
+    const maxTotal = Math.max(1, ...zones.map(z => z.total));
+    const maxGoals = Math.max(1, ...zones.map(z => z.goals));
+
+    if (mode !== 'dots') {
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3; col++) {
+          const dispIdx = row * 3 + col;
+          const rawIdx = rawGoalZoneFromDisp(dispIdx);
+          const z = zones[rawIdx];
+          const sot = z.saves + z.goals;
+          const pct = sot > 0 ? Math.round((z.saves / sot) * 100) : null;
+          const x = 45 + col * cellW;
+          const y = 42 + row * cellH;
+
+          let fill = 'transparent';
+          let alpha = 0;
+          let mainText = '—';
+          let subText = `${z.saves}/${sot}`;
+
+          if (mode === 'savepct') {
+            if (pct !== null) {
+              mainText = `${pct}%`;
+              if (pct >= 50) { fill = 'var(--success)'; alpha = 0.22 + (pct / 100) * 0.42; }
+              else if (pct >= 30) { fill = 'var(--warning)'; alpha = 0.30; }
+              else { fill = 'var(--error)'; alpha = 0.28 + ((100 - pct) / 100) * 0.36; }
+            }
+          } else if (mode === 'volume') {
+            mainText = `${z.total}`;
+            subText = shots.filter(s => !s.frame && s.goalZone != null).length > 0
+              ? `${Math.round((z.total / shots.filter(s => !s.frame && s.goalZone != null).length) * 100)}%`
+              : '0%';
+            if (z.total > 0) { fill = 'var(--primary)'; alpha = 0.14 + (z.total / maxTotal) * 0.56; }
+          } else if (mode === 'goals') {
+            mainText = `${z.goals}`;
+            subText = `${sot} ${t('sot')}`;
+            if (z.goals > 0) { fill = 'var(--error)'; alpha = 0.18 + (z.goals / maxGoals) * 0.56; }
+          }
+
+          html += `
+            <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" fill="${fill}" fill-opacity="${alpha.toFixed(2)}" stroke="var(--border)" stroke-width="1" />
+            <text x="${x + cellW / 2}" y="${y + cellH / 2 - 1}" text-anchor="middle" font-size="16" font-weight="800" fill="var(--foreground)" class="tabular-nums">${mainText}</text>
+            <text x="${x + cellW / 2}" y="${y + cellH / 2 + 16}" text-anchor="middle" font-size="12" font-weight="500" fill="var(--muted-foreground)" class="tabular-nums">${subText}</text>
+          `;
+        }
+      }
+    } else {
+      // Draw 3x3 guide lines + exact shot dots
+      for (let i = 1; i < 3; i++) {
+        html += `<line x1="${45 + i * 90}" y1="42" x2="${45 + i * 90}" y2="222" stroke="var(--border)" stroke-dasharray="4,4" stroke-width="1" />`;
+        html += `<line x1="45" y1="${42 + i * 60}" x2="315" y2="${42 + i * 60}" stroke="var(--border)" stroke-dasharray="4,4" stroke-width="1" />`;
+      }
+      shots.forEach(s => {
+        if (s.frame) return;
+        const mx = 45 + dispX(s.gx ?? 0.5) * 270;
+        const my = 42 + (s.gy ?? 0.5) * 180;
+        const col = resultColorVar(s.result);
+        html += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="6" fill="${col}" fill-opacity="0.88" stroke="var(--card)" stroke-width="1.4">
+          <title>${getShooterLabel(s.shooterId)} • ${getSitLabel(s.situation)} • ${fmtTime(s.timeSec)}</title>
+        </circle>`;
+      });
+    }
+
+    // Small post/miss badge counts in footer corner
+    const missCount = shots.filter(s => s.result === 'miss').length;
+    const postCount = shots.filter(s => s.result === 'post').length;
+    if (missCount > 0 || postCount > 0) {
+      html += `<text x="180" y="241" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">${t('resPost')}: ${postCount}  •  ${t('resMiss')}: ${missCount}</text>`;
+    }
+
+    svgEl.innerHTML = html;
+  }
+
+  // ---------------- RENDER: GLOBAL CHROME ----------------
+  function applyI18n() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+    $('btnLangToggle').textContent = state.lang === 'ar' ? 'EN' : 'عربي';
+    $('btnTogglePerspective').textContent = state.perspective === 'gk' ? t('viewGK') : t('viewShooter');
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (I18N[state.lang][key]) el.textContent = I18N[state.lang][key];
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+      const key = el.getAttribute('data-i18n-ph');
+      if (I18N[state.lang][key]) el.placeholder = I18N[state.lang][key];
+    });
+  }
+
+  function renderMatchSelectors() {
+    const sel = $('activeMatchSelect');
+    sel.innerHTML = state.matches.map(m =>
+      `<option value="${m.id}" ${m.id === state.activeMatchId ? 'selected' : ''}>${m.home} × ${m.away} (${m.date})</option>`
+    ).join('');
+    const m = getActiveMatch();
+    if (m) {
+      $('headerMatchSubtitle').textContent = `${m.home} × ${m.away} • ${m.competition || ''} • ${m.date}`;
+      $('sbHomeName').textContent = m.home;
+      $('sbAwayName').textContent = m.away;
+      $('sbHomeScore').textContent = m.homeScore || 0;
+      const awayGoals = state.shots.filter(s => s.matchId === m.id && s.result === 'goal').length;
+      $('sbAwayScore').textContent = awayGoals;
+    }
+  }
+
+  function renderTabs() {
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      const active = btn.dataset.tab === activeTab;
+      btn.classList.toggle('border-[var(--primary)]', active);
+      btn.classList.toggle('text-[var(--primary)]', active);
+      btn.classList.toggle('bg-[var(--card)]', active);
+      btn.classList.toggle('border-transparent', !active);
+      btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+    });
+    document.querySelectorAll('.tab-panel').forEach(sec => {
+      sec.classList.toggle('hidden', sec.id !== `tab-${activeTab}`);
+    });
+  }
+
+  // ---------------- RENDER: TAB 1 RECORD ----------------
+  function renderRecordTab() {
+    const m = getActiveMatch();
+    const matchShots = m ? state.shots.filter(s => s.matchId === m.id) : [];
+
+    // Quick Mode visual layout
+    const qm = !!state.quickMode;
+    $('quickModeBar').classList.toggle('hidden', !qm);
+    const qmBtn = $('btnQuickModeToggle');
+    qmBtn.textContent = qm ? t('quickModeOn') : t('quickModeOff');
+    qmBtn.classList.toggle('bg-[var(--primary)]', qm);
+    qmBtn.classList.toggle('text-[var(--primary-foreground)]', qm);
+    qmBtn.classList.toggle('border-[var(--primary)]', qm);
+    qmBtn.classList.toggle('bg-[var(--content)]', !qm);
+
+    $('recordCourtCard').className = qm
+      ? 'lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2'
+      : 'lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2';
+    $('recordGoalCard').className = qm
+      ? 'lg:col-span-7 bg-[var(--card)] border-2 border-[var(--primary)]/50 rounded-xl p-3 space-y-2 shadow-sm'
+      : 'lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2';
+    $('recordDetailsCard').className = qm
+      ? 'lg:col-span-12 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 grid grid-cols-1 md:grid-cols-4 gap-2.5 items-center'
+      : 'lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5';
+
+    document.querySelectorAll('.qm-res-btn').forEach(btn => {
+      const r = btn.dataset.qmRes;
+      const act = draft.result === r;
+      const col = resultColorVar(r);
+      btn.style.borderColor = act ? col : 'var(--border)';
+      btn.style.color = act ? '#fff' : col;
+      btn.style.background = act ? col : 'var(--content)';
+      btn.style.transform = act ? 'scale(1.03)' : 'scale(1)';
+    });
+
+    const lastShot = matchShots[matchShots.length - 1];
+    $('qmLastBadge').textContent = lastShot
+      ? `${t('qmSavedPrefix')} ${getGoalTargetLabel(lastShot)} (${fmtTime(lastShot.timeSec)})`
+      : '';
+
+    // Court & Goal SVGs
+    renderCourtWithShots($('recordCourtSvg'), matchShots.slice(-18), {
+      interactive: true,
+      showTraj: $('chkShowRecentTraj').checked,
+      dotR: 3.8
+    });
+    renderRecordGoalSVG();
+
+    $('detectedZoneLabel').textContent = `${getZoneLabel(draft.zone)} • ${getSitLabel(draft.situation)}`;
+    $('detectedGoalLabel').textContent = draft.frame
+      ? (FRAME_LABELS[draft.frame]?.[state.lang] || draft.frame)
+      : getGoalZoneDisplayLabel(draft.goalZone);
+
+    // Quick Zone Pills
+    $('quickZonePills').innerHTML = COURT_ZONES.map(z => {
+      const act = draft.zone === z.id;
+      return `<button data-qzone="${z.id}" class="px-2 py-1 rounded text-xs font-medium border cursor-pointer transition ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--content)] text-[var(--foreground)] border-[var(--border)] hover:opacity-80'}">${z[state.lang]}</button>`;
+    }).join('');
+
+    // Result buttons styling
+    document.querySelectorAll('.res-btn').forEach(btn => {
+      const r = btn.dataset.res;
+      const act = draft.result === r;
+      const col = resultColorVar(r);
+      btn.style.borderColor = act ? col : 'var(--border)';
+      btn.style.color = act ? '#fff' : col;
+      btn.style.background = act ? col : 'var(--content)';
+    });
+
+    // Frame buttons styling
+    document.querySelectorAll('.frame-btn').forEach(btn => {
+      const act = draft.frame === btn.dataset.frame;
+      btn.classList.toggle('border-[var(--warning)]', act);
+      btn.classList.toggle('font-bold', act);
+    });
+
+    // GK selector pills
+    if (!state.gks.find(g => g.id === draft.gkId) && state.gks.length) draft.gkId = state.gks[0].id;
+    $('gkSelectorPills').innerHTML = state.gks.map(g => {
+      const act = draft.gkId === g.id;
+      return `<button data-gk="${g.id}" class="px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer transition ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--content)] border-[var(--border)] hover:opacity-80'}">#${g.number} ${g.name}</button>`;
+    }).join('');
+
+    // Shooter dropdown
+    $('shooterSelect').innerHTML = state.shooters.map(s =>
+      `<option value="${s.id}" ${draft.shooterId === s.id ? 'selected' : ''}>#${s.number} ${s.name} (${s.pos})</option>`
+    ).join('');
+
+    // Situation & Technique dropdowns
+    $('situationSelect').innerHTML = SITUATIONS.map(s =>
+      `<option value="${s.id}" ${draft.situation === s.id ? 'selected' : ''}>${s[state.lang]}</option>`
+    ).join('');
+    $('techniqueSelect').innerHTML = TECHNIQUES.map(s =>
+      `<option value="${s.id}" ${draft.technique === s.id ? 'selected' : ''}>${s[state.lang]}</option>`
+    ).join('');
+
+    // Custom tags pills
+    $('customTagPills').innerHTML = state.tags.map(tag => {
+      const act = draft.tags.includes(tag);
+      return `<button data-tag="${tag.replace(/"/g, '&quot;')}" class="px-2 py-0.5 rounded-full text-xs border cursor-pointer transition ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--content)] border-[var(--border)] text-[var(--muted-foreground)] hover:opacity-80'}">${tag}</button>`;
+    }).join('');
+
+    // Mini summary
+    const st = calcStats(matchShots);
+    $('liveSummaryStrip').innerHTML = `
+      <div><div class="text-sm font-extrabold tabular-nums text-[var(--primary)]">${st.savePct}%</div><div class="text-xs text-[var(--muted-foreground)]">${t('savePct')}</div></div>
+      <div><div class="text-sm font-extrabold tabular-nums text-[var(--success)]">${st.saves}</div><div class="text-xs text-[var(--muted-foreground)]">${t('saves')}</div></div>
+      <div><div class="text-sm font-extrabold tabular-nums text-[var(--error)]">${st.goals}</div><div class="text-xs text-[var(--muted-foreground)]">${t('goals')}</div></div>
+      <div><div class="text-sm font-extrabold tabular-nums">${st.total}</div><div class="text-xs text-[var(--muted-foreground)]">${t('shots')}</div></div>
+    `;
+
+    // Clock
+    $('clockDisplay').textContent = fmtTime(currentClockSec);
+    $('btnClockToggle').textContent = clockRunning ? t('pause') : t('play');
+
+    // Shot log table (newest first)
+    const sorted = [...matchShots].reverse();
+    $('shotLogCount').textContent = `${sorted.length} ${t('shots')}`;
+    if (!sorted.length) {
+      $('shotLogBody').innerHTML = `<tr><td colspan="9" class="py-6 text-center text-[var(--muted-foreground)]">${t('noData')}</td></tr>`;
+    } else {
+      $('shotLogBody').innerHTML = sorted.map(s => `
+        <tr class="border-b border-[var(--card-border)] hover:bg-[var(--content)]/60">
+          <td class="py-1.5 px-2 font-mono tabular-nums whitespace-nowrap">
+            <button data-jump="${s.videoTime ?? s.timeSec}" class="text-[var(--link)] hover:underline cursor-pointer" title="Jump to video timestamp">
+              H${s.half} ${fmtTime(s.timeSec)}
+            </button>
+          </td>
+          <td class="py-1.5 px-2 whitespace-nowrap font-medium">${getGKName(s.gkId)}</td>
+          <td class="py-1.5 px-2 whitespace-nowrap">${getShooterLabel(s.shooterId)}</td>
+          <td class="py-1.5 px-2 whitespace-nowrap">${getZoneLabel(s.zone)} / ${getSitLabel(s.situation)}</td>
+          <td class="py-1.5 px-2 whitespace-nowrap">${getGoalTargetLabel(s)}</td>
+          <td class="py-1.5 px-2 whitespace-nowrap">${getTechLabel(s.technique)}</td>
+          <td class="py-1.5 px-2">${resultBadgeHtml(s.result)}</td>
+          <td class="py-1.5 px-2 text-[var(--muted-foreground)] max-w-[180px] truncate">${[...(s.tags || []), s.note].filter(Boolean).join(' • ') || '—'}</td>
+          <td class="py-1.5 px-2 text-end no-print">
+            <button data-del-shot="${s.id}" class="text-[var(--error)] hover:underline cursor-pointer text-xs">${t('delete')}</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  // ---------------- RENDER: TAB 2 ANALYTICS ----------------
+  function populateAnalyticsFilterDropdowns() {
+    const curGK = $('anaGK').value || 'all';
+    const curSit = $('anaSituation').value || 'all';
+    $('anaGK').innerHTML = `<option value="all">${t('allGKs')}</option>` +
+      state.gks.map(g => `<option value="${g.id}">#${g.number} ${g.name}</option>`).join('');
+    $('anaGK').value = state.gks.some(g => g.id === curGK) ? curGK : 'all';
+
+    $('anaSituation').innerHTML = `<option value="all">${t('allSituations')}</option>` +
+      SITUATIONS.map(s => `<option value="${s.id}">${s[state.lang]}</option>`).join('');
+    $('anaSituation').value = SITUATIONS.some(s => s.id === curSit) ? curSit : 'all';
+  }
+
+  function renderBreakdownBars(containerId, groups) {
+    const el = $(containerId);
+    const active = groups.filter(g => g.total > 0).sort((a, b) => b.total - a.total);
+    if (!active.length) {
+      el.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-3 text-center">${t('noData')}</p>`;
+      return;
+    }
+    el.innerHTML = active.map(g => {
+      const col = g.pct >= 45 ? 'var(--success)' : g.pct >= 28 ? 'var(--warning)' : 'var(--error)';
+      return `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs gap-2">
+            <span class="font-medium truncate">${g.label}</span>
+            <span class="tabular-nums text-[var(--muted-foreground)] whitespace-nowrap">${g.saves}/${g.sot} <strong style="color:${col}">${g.pct}%</strong></span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--content)] overflow-hidden border border-[var(--card-border)]">
+            <div class="h-full rounded-full transition-all duration-300" style="width:${g.pct}%; background:${col};"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderTrendChart(shots) {
+    const svg = $('trendChartSvg');
+    const bins = [
+      { label: '0–10m', min: 0, max: 600 },
+      { label: '10–20m', min: 600, max: 1200 },
+      { label: '20–30m', min: 1200, max: 1800 },
+      { label: '30–40m', min: 1800, max: 2400 },
+      { label: '40–50m', min: 2400, max: 3000 },
+      { label: '50–60m+', min: 3000, max: 99999 }
+    ].map(b => {
+      const list = shots.filter(s => s.timeSec >= b.min && s.timeSec < b.max);
+      const st = calcStats(list);
+      return { ...b, ...st };
+    });
+
+    const maxBar = Math.max(4, ...bins.map(b => Math.max(b.saves, b.goals)));
+    const padL = 36, padR = 36, padT = 18, padB = 30;
+    const W = 680 - padL - padR;
+    const H = 185 - padT - padB;
+    const step = W / bins.length;
+
+    let html = `
+      <line x1="${padL}" y1="${padT + H}" x2="${padL + W}" y2="${padT + H}" stroke="var(--border)" stroke-width="1" />
+      <line x1="${padL}" y1="${padT}" x2="${padL + W}" y2="${padT}" stroke="var(--card-border)" stroke-dasharray="3,4" stroke-width="1" />
+      <line x1="${padL}" y1="${padT + H / 2}" x2="${padL + W}" y2="${padT + H / 2}" stroke="var(--card-border)" stroke-dasharray="3,4" stroke-width="1" />
+      <text x="${padL + W + 6}" y="${padT + 4}" font-size="11" fill="var(--muted-foreground)">100%</text>
+      <text x="${padL + W + 6}" y="${padT + H / 2 + 4}" font-size="11" fill="var(--muted-foreground)">50%</text>
+      <text x="${padL + W + 6}" y="${padT + H + 4}" font-size="11" fill="var(--muted-foreground)">0%</text>
+    `;
+
+    const linePts = [];
+    bins.forEach((b, i) => {
+      const cx = padL + step * i + step / 2;
+      const bw = 20;
+      const sh = (b.saves / maxBar) * H;
+      const gh = (b.goals / maxBar) * H;
+      html += `
+        <rect x="${cx - bw - 2}" y="${padT + H - sh}" width="${bw}" height="${sh}" rx="3" fill="var(--success)" fill-opacity="0.82" />
+        <rect x="${cx + 2}" y="${padT + H - gh}" width="${bw}" height="${gh}" rx="3" fill="var(--error)" fill-opacity="0.82" />
+        <text x="${cx}" y="${padT + H + 18}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">${b.label}</text>
+      `;
+      if (b.sot > 0) {
+        const py = padT + H - (b.savePct / 100) * H;
+        linePts.push({ cx, py, pct: b.savePct });
+      }
+    });
+
+    if (linePts.length > 1) {
+      html += `<polyline fill="none" stroke="var(--primary)" stroke-width="2.4" points="${linePts.map(p => `${p.cx},${p.py.toFixed(1)}`).join(' ')}" />`;
+    }
+    linePts.forEach(p => {
+      html += `
+        <circle cx="${p.cx}" cy="${p.py.toFixed(1)}" r="4" fill="var(--primary)" stroke="var(--card)" stroke-width="1.5" />
+        <text x="${p.cx}" y="${Math.max(12, p.py - 8).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--primary)">${p.pct}%</text>
+      `;
+    });
+
+    svg.innerHTML = html;
+  }
+
+  function renderAnalyticsTab() {
+    populateAnalyticsFilterDropdowns();
+    const scope = $('anaScope').value;
+    const gkF = $('anaGK').value;
+    const halfF = $('anaHalf').value;
+    const sitF = $('anaSituation').value;
+    const resF = $('anaResult').value;
+
+    const filtered = state.shots.filter(s => {
+      if (scope === 'match' && s.matchId !== state.activeMatchId) return false;
+      if (gkF !== 'all' && s.gkId !== gkF) return false;
+      if (halfF !== 'all' && s.half !== halfF) return false;
+      if (sitF !== 'all' && s.situation !== sitF) return false;
+      if (resF !== 'all' && s.result !== resF) return false;
+      return true;
+    });
+
+    const st = calcStats(filtered);
+    const st7m = calcStats(filtered.filter(s => s.situation === '7m'));
+    const st9m = calcStats(filtered.filter(s => s.situation === '9m'));
+    const stFB = calcStats(filtered.filter(s => s.situation === 'fb'));
+
+    $('analyticsKpis').innerHTML = `
+      <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">${t('savePct')}</div>
+        <div class="text-2xl font-extrabold tabular-nums text-[var(--primary)] mt-0.5">${st.savePct}%</div>
+        <div class="text-xs text-[var(--muted-foreground)] tabular-nums mt-1">${st.saves} / ${st.sot} ${t('sot')}</div>
+      </div>
+      <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">${t('saves')} / ${t('goals')}</div>
+        <div class="text-2xl font-extrabold tabular-nums mt-0.5"><span class="text-[var(--success)]">${st.saves}</span> <span class="text-sm text-[var(--muted-foreground)]">:</span> <span class="text-[var(--error)]">${st.goals}</span></div>
+        <div class="text-xs text-[var(--muted-foreground)] tabular-nums mt-1">${t('missPost')}: ${st.misses + st.posts} • ${t('resBlock')}: ${st.blocks}</div>
+      </div>
+      <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">9m / 7m</div>
+        <div class="text-2xl font-extrabold tabular-nums mt-0.5">${st9m.savePct}% <span class="text-sm text-[var(--muted-foreground)]">/ ${st7m.savePct}%</span></div>
+        <div class="text-xs text-[var(--muted-foreground)] tabular-nums mt-1">9m: ${st9m.saves}/${st9m.sot} • 7m: ${st7m.saves}/${st7m.sot}</div>
+      </div>
+      <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">${getSitLabel('fb')}</div>
+        <div class="text-2xl font-extrabold tabular-nums mt-0.5">${stFB.savePct}%</div>
+        <div class="text-xs text-[var(--muted-foreground)] tabular-nums mt-1">${stFB.saves} / ${stFB.sot} • ${t('shots')}: ${st.total}</div>
+      </div>
+    `;
+
+    // Heatmap mode pill highlight
+    document.querySelectorAll('.hmode-btn').forEach(btn => {
+      const act = btn.dataset.hmode === heatmapMode;
+      btn.classList.toggle('bg-[var(--primary)]', act);
+      btn.classList.toggle('text-[var(--primary-foreground)]', act);
+      btn.classList.toggle('text-[var(--muted-foreground)]', !act);
+    });
+
+    renderGoalHeatmapSVG($('anaGoalSvg'), filtered, heatmapMode);
+    renderCourtWithShots($('anaCourtSvg'), filtered, { showTraj: $('chkAnaTraj').checked, dotR: 4.8 });
+
+    $('goalZoneLegend').innerHTML = `
+      <span>${t('shots')}: <strong class="text-[var(--foreground)] tabular-nums">${filtered.length}</strong></span>
+      <span>${t('resSave')}: <strong class="text-[var(--success)] tabular-nums">${st.saves}</strong> • ${t('resGoal')}: <strong class="text-[var(--error)] tabular-nums">${st.goals}</strong></span>
+    `;
+
+    renderBreakdownBars('situationBars', SITUATIONS.map(sit => {
+      const s = calcStats(filtered.filter(x => x.situation === sit.id));
+      return { label: sit[state.lang], total: s.total, saves: s.saves, sot: s.sot, pct: s.savePct };
+    }));
+    renderBreakdownBars('techniqueBars', TECHNIQUES.map(tech => {
+      const s = calcStats(filtered.filter(x => x.technique === tech.id));
+      return { label: tech[state.lang], total: s.total, saves: s.saves, sot: s.sot, pct: s.savePct };
+    }));
+    renderBreakdownBars('zoneBars', COURT_ZONES.map(z => {
+      const s = calcStats(filtered.filter(x => x.zone === z.id));
+      return { label: z[state.lang], total: s.total, saves: s.saves, sot: s.sot, pct: s.savePct };
+    }));
+    renderTrendChart(filtered);
+  }
+
+  // ---------------- RENDER: TAB 3 SCOUTING ----------------
+  function renderScoutingTab() {
+    const scope = $('scoutScope').value;
+    const sel = $('scoutShooterSelect');
+    const prev = sel.value || state.shooters[0]?.id;
+    sel.innerHTML = state.shooters.map(s => `<option value="${s.id}">#${s.number} ${s.name} (${s.pos})</option>`).join('');
+    if (state.shooters.some(s => s.id === prev)) sel.value = prev;
+    const shooterId = sel.value;
+
+    const pool = state.shots.filter(s => scope === 'all' || s.matchId === state.activeMatchId);
+    const shShots = pool.filter(s => s.shooterId === shooterId);
+    const shObj = getShooter(shooterId);
+    const st = calcStats(shShots);
+
+    // Goal heatmap in volume mode so GK sees where shooter shoots most!
+    renderGoalHeatmapSVG($('scoutGoalSvg'), shShots, 'volume');
+    renderCourtWithShots($('scoutCourtSvg'), shShots, { showTraj: true, dotR: 5 });
+
+    // Favorite corner calculation
+    const zCounts = Array(9).fill(0);
+    shShots.forEach(s => { if (!s.frame && s.goalZone != null) zCounts[s.goalZone]++; });
+    const maxZ = Math.max(...zCounts);
+    const favZIdx = maxZ > 0 ? zCounts.indexOf(maxZ) : null;
+    const onTargetTotal = zCounts.reduce((a, b) => a + b, 0);
+    const favPct = onTargetTotal > 0 ? Math.round((maxZ / onTargetTotal) * 100) : 0;
+
+    // Favorite technique
+    const tCounts = {};
+    shShots.forEach(s => { tCounts[s.technique] = (tCounts[s.technique] || 0) + 1; });
+    const favTechId = Object.entries(tCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+
+    // Tactical Tip
+    const favLabel = favZIdx != null ? getGoalZoneDisplayLabel(favZIdx) : '';
+    const tipText = favZIdx != null
+      ? (state.lang === 'ar'
+        ? `${t('tipLabel')}: يستهدف "${favLabel}" بنسبة ${favPct}%`
+        : `${t('tipLabel')}: Targets ${favLabel} (${favPct}%)`)
+      : t('noData');
+    $('scoutTipBadge').textContent = tipText;
+
+    $('scoutProfileCard').innerHTML = `
+      <div>
+        <div class="text-lg font-extrabold">${shObj ? `#${shObj.number} ${shObj.name}` : '—'}</div>
+        <div class="text-xs text-[var(--muted-foreground)]">${shObj ? `${shObj.pos} • ${shObj.hand === 'L' ? t('handL') : t('handR')}` : ''}</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-center">
+        <div class="bg-[var(--content)] rounded-lg p-2 border border-[var(--card-border)]">
+          <div class="text-xl font-extrabold tabular-nums text-[var(--error)]">${st.effPct}%</div>
+          <div class="text-xs text-[var(--muted-foreground)]">${t('effPct')}</div>
+        </div>
+        <div class="bg-[var(--content)] rounded-lg p-2 border border-[var(--card-border)]">
+          <div class="text-xl font-extrabold tabular-nums">${st.goals}/${st.sot}</div>
+          <div class="text-xs text-[var(--muted-foreground)]">${t('goals')}</div>
+        </div>
+      </div>
+      <div class="space-y-1.5 text-xs border-t border-[var(--card-border)] pt-2.5">
+        <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">${t('favCorner')}:</span><strong>${favZIdx != null ? `${favLabel} (${favPct}%)` : '—'}</strong></div>
+        <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">${t('labelTech')}:</span><strong>${favTechId ? getTechLabel(favTechId) : '—'}</strong></div>
+        <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">${t('shots')}:</span><strong class="tabular-nums">${st.total}</strong></div>
+        <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">${t('saves')}:</span><strong class="tabular-nums text-[var(--success)]">${st.saves}</strong></div>
+      </div>
+    `;
+
+    // All shooters table
+    $('scoutTableBody').innerHTML = state.shooters.map(sh => {
+      const list = pool.filter(s => s.shooterId === sh.id);
+      const s = calcStats(list);
+      const zc = Array(9).fill(0);
+      list.forEach(x => { if (!x.frame && x.goalZone != null) zc[x.goalZone]++; });
+      const mz = Math.max(...zc);
+      const fz = mz > 0 ? zc.indexOf(mz) : null;
+      return `
+        <tr data-pick-shooter="${sh.id}" class="border-b border-[var(--card-border)] hover:bg-[var(--content)] cursor-pointer ${sh.id === shooterId ? 'bg-[var(--primary)]/10' : ''}">
+          <td class="py-2 px-2 font-semibold">#${sh.number} ${sh.name}</td>
+          <td class="py-2 px-2 text-[var(--muted-foreground)]">${sh.pos} • ${sh.hand === 'L' ? t('handL') : t('handR')}</td>
+          <td class="py-2 px-2 text-center tabular-nums">${s.total}</td>
+          <td class="py-2 px-2 text-center tabular-nums font-bold text-[var(--error)]">${s.goals}</td>
+          <td class="py-2 px-2 text-center tabular-nums text-[var(--success)]">${s.saves}</td>
+          <td class="py-2 px-2 text-center tabular-nums font-bold">${s.effPct}%</td>
+          <td class="py-2 px-2">${fz != null ? getGoalZoneDisplayLabel(fz) : '—'}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // ---------------- RENDER: TAB 4 GK COMPARISON ----------------
+  function renderCompareTab() {
+    const scope = $('cmpScope').value;
+    const selA = $('cmpGKA'), selB = $('cmpGKB');
+    const prevA = selA.value || state.gks[0]?.id;
+    const prevB = selB.value || state.gks[1]?.id || state.gks[0]?.id;
+
+    const optsHtml = state.gks.map(g => `<option value="${g.id}">#${g.number} ${g.name}</option>`).join('');
+    selA.innerHTML = optsHtml;
+    selB.innerHTML = optsHtml;
+    if (state.gks.some(g => g.id === prevA)) selA.value = prevA;
+    if (state.gks.some(g => g.id === prevB)) selB.value = prevB;
+
+    const pool = state.shots.filter(s => scope === 'all' || s.matchId === state.activeMatchId);
+    const shotsA = pool.filter(s => s.gkId === selA.value);
+    const shotsB = pool.filter(s => s.gkId === selB.value);
+    const stA = calcStats(shotsA);
+    const stB = calcStats(shotsB);
+
+    $('cmpTitleA').textContent = getGKName(selA.value);
+    $('cmpTitleB').textContent = getGKName(selB.value);
+    $('cmpPctA').textContent = `${stA.savePct}% (${stA.saves}/${stA.sot})`;
+    $('cmpPctB').textContent = `${stB.savePct}% (${stB.saves}/${stB.sot})`;
+
+    renderGoalHeatmapSVG($('cmpGoalA'), shotsA, 'savepct');
+    renderGoalHeatmapSVG($('cmpGoalB'), shotsB, 'savepct');
+
+    const metrics = [
+      { label: t('overall'), a: stA, b: stB },
+      { label: getSitLabel('9m'), a: calcStats(shotsA.filter(s => s.situation === '9m')), b: calcStats(shotsB.filter(s => s.situation === '9m')) },
+      { label: getSitLabel('6m'), a: calcStats(shotsA.filter(s => s.situation === '6m' || s.situation === 'pivot')), b: calcStats(shotsB.filter(s => s.situation === '6m' || s.situation === 'pivot')) },
+      { label: getSitLabel('wing'), a: calcStats(shotsA.filter(s => s.situation === 'wing')), b: calcStats(shotsB.filter(s => s.situation === 'wing')) },
+      { label: getSitLabel('7m'), a: calcStats(shotsA.filter(s => s.situation === '7m')), b: calcStats(shotsB.filter(s => s.situation === '7m')) },
+      { label: t('highZones'), a: calcStats(shotsA.filter(s => [0, 1, 2].includes(s.goalZone))), b: calcStats(shotsB.filter(s => [0, 1, 2].includes(s.goalZone))) },
+      { label: t('lowZones'), a: calcStats(shotsA.filter(s => [6, 7, 8].includes(s.goalZone))), b: calcStats(shotsB.filter(s => [6, 7, 8].includes(s.goalZone))) },
+      { label: t('leftZones'), a: calcStats(shotsA.filter(s => [0, 3, 6].includes(s.goalZone))), b: calcStats(shotsB.filter(s => [0, 3, 6].includes(s.goalZone))) },
+      { label: t('rightZones'), a: calcStats(shotsA.filter(s => [2, 5, 8].includes(s.goalZone))), b: calcStats(shotsB.filter(s => [2, 5, 8].includes(s.goalZone))) }
+    ];
+
+    $('cmpMetricsList').innerHTML = metrics.map(m => `
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold tabular-nums text-[var(--primary)]">${m.a.savePct}% <span class="font-normal text-[var(--muted-foreground)]">(${m.a.saves}/${m.a.sot})</span></span>
+          <span class="font-semibold">${m.label}</span>
+          <span class="font-bold tabular-nums text-[var(--chart-2)]"><span class="font-normal text-[var(--muted-foreground)]">(${m.b.saves}/${m.b.sot})</span> ${m.b.savePct}%</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 h-2.5">
+          <div class="bg-[var(--content)] rounded-full overflow-hidden flex justify-end border border-[var(--card-border)]">
+            <div class="h-full rounded-full bg-[var(--primary)] transition-all duration-300" style="width:${m.a.savePct}%"></div>
+          </div>
+          <div class="bg-[var(--content)] rounded-full overflow-hidden flex justify-start border border-[var(--card-border)]">
+            <div class="h-full rounded-full bg-[var(--chart-2)] transition-all duration-300" style="width:${m.b.savePct}%"></div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ---------------- RENDER: TAB 5 DATA ----------------
+  function renderDataTab() {
+    $('matchesList').innerHTML = state.matches.map(m => {
+      const ms = calcStats(state.shots.filter(s => s.matchId === m.id));
+      const isAct = m.id === state.activeMatchId;
+      return `
+        <div class="p-3 rounded-lg border ${isAct ? 'border-[var(--primary)] bg-[var(--primary)]/5' : 'border-[var(--card-border)] bg-[var(--content)]'} flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-sm font-bold truncate">${m.home} × ${m.away}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${m.date} • ${m.competition || ''} • ${ms.total} ${t('shots')} (${ms.savePct}%)</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${isAct
+              ? `<span class="px-2 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">${t('msgActive')}</span>`
+              : `<button data-open-match="${m.id}" class="px-2 py-1 rounded text-xs font-semibold border border-[var(--border)] bg-[var(--card)] cursor-pointer hover:opacity-80">${t('msgSetActive')}</button>`
+            }
+            ${state.matches.length > 1
+              ? `<button data-del-match="${m.id}" class="px-2 py-1 rounded text-xs text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>`
+              : ''
+            }
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    $('gkRosterList').innerHTML = state.gks.map(g => `
+      <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-xs">
+        <span class="font-semibold">#${g.number} ${g.name}</span>
+        ${state.gks.length > 1 ? `<button data-del-gk="${g.id}" class="text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>` : ''}
+      </div>
+    `).join('');
+
+    $('shooterRosterList').innerHTML = state.shooters.map(s => `
+      <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-xs">
+        <span><strong>#${s.number} ${s.name}</strong> <span class="text-[var(--muted-foreground)]">(${s.pos} • ${s.hand === 'L' ? t('handL') : t('handR')})</span></span>
+        ${state.shooters.length > 1 ? `<button data-del-sh="${s.id}" class="text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>` : ''}
+      </div>
+    `).join('');
+
+    $('tagsManageList').innerHTML = state.tags.map(tag => `
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)] text-xs">
+        ${tag}
+        <button data-del-tag="${tag.replace(/"/g, '&quot;')}" class="text-[var(--error)] font-bold cursor-pointer">×</button>
+      </span>
+    `).join('');
+  }
+
+  function renderAll() {
+    applyI18n();
+    renderMatchSelectors();
+    renderTabs();
+    if (activeTab === 'record') renderRecordTab();
+    else if (activeTab === 'analytics') renderAnalyticsTab();
+    else if (activeTab === 'scouting') renderScoutingTab();
+    else if (activeTab === 'compare') renderCompareTab();
+    else if (activeTab === 'data') renderDataTab();
+  }
+
+  // ---------------- EVENTS ----------------
+  // Tabs
+  document.querySelectorAll('.nav-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.tab;
+      renderAll();
+    });
+  });
+
+  // Language toggle
+  $('btnLangToggle').addEventListener('click', () => {
+    state.lang = state.lang === 'ar' ? 'en' : 'ar';
+    saveState();
+    renderAll();
+  });
+
+  // Print PDF
+  $('btnPrint').addEventListener('click', () => {
+    activeTab = 'analytics';
+    renderAll();
+    setTimeout(() => { if (window.AndroidBridge && window.AndroidBridge.printPage) window.AndroidBridge.printPage(); else window.print(); }, 120);
+  });
+
+  // Match Selector
+  $('activeMatchSelect').addEventListener('change', (e) => {
+    state.activeMatchId = e.target.value;
+    saveState();
+    renderAll();
+  });
+
+  // Home score adjust
+  document.querySelectorAll('[data-score]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const m = getActiveMatch();
+      if (!m) return;
+      const delta = btn.dataset.score.endsWith('+1') ? 1 : -1;
+      m.homeScore = Math.max(0, (m.homeScore || 0) + delta);
+      saveState();
+      renderMatchSelectors();
+    });
+  });
+
+  // Clock
+  $('btnClockToggle').addEventListener('click', () => {
+    clockRunning = !clockRunning;
+    if (clockRunning) {
+      clockInterval = setInterval(() => {
+        currentClockSec++;
+        $('clockDisplay').textContent = fmtTime(currentClockSec);
+      }, 1000);
+    } else {
+      clearInterval(clockInterval);
+    }
+    $('btnClockToggle').textContent = clockRunning ? t('pause') : t('play');
+  });
+  $('btnClockMinus').addEventListener('click', () => { currentClockSec = Math.max(0, currentClockSec - 60); $('clockDisplay').textContent = fmtTime(currentClockSec); });
+  $('btnClockPlus').addEventListener('click', () => { currentClockSec += 60; $('clockDisplay').textContent = fmtTime(currentClockSec); });
+  $('clockHalf').addEventListener('change', (e) => {
+    if (e.target.value === '2' && currentClockSec < 1800) currentClockSec = 1800;
+    if (e.target.value === 'OT' && currentClockSec < 3600) currentClockSec = 3600;
+    $('clockDisplay').textContent = fmtTime(currentClockSec);
+  });
+
+  // Video drawer
+  $('btnToggleVideo').addEventListener('click', () => $('videoDrawer').classList.toggle('hidden'));
+  $('videoFileInput').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const vid = $('matchVideo');
+    vid.src = URL.createObjectURL(file);
+    vid.classList.remove('hidden');
+    $('videoPlaceholder').classList.add('hidden');
+  });
+  const vid = $('matchVideo');
+  vid.addEventListener('timeupdate', () => { $('videoTimeBadge').textContent = fmtTime(vid.currentTime); });
+  $('btnVidBack5').addEventListener('click', () => { vid.currentTime = Math.max(0, vid.currentTime - 5); });
+  $('btnVidFwd5').addEventListener('click', () => { vid.currentTime = vid.currentTime + 5; });
+  $('btnVidPlay').addEventListener('click', () => { if (vid.src) vid.paused ? vid.play() : vid.pause(); });
+  $('videoSpeed').addEventListener('change', (e) => { vid.playbackRate = parseFloat(e.target.value); });
+
+  // Interactive Half-Court Click
+  $('recordCourtSvg').addEventListener('click', (e) => {
+    const svg = e.currentTarget;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+    draft.cx = Math.round(Math.max(22, Math.min(338, loc.x)));
+    draft.cy = Math.round(Math.max(22, Math.min(222, loc.y)));
+    const det = detectCourtZone(draft.cx, draft.cy);
+    draft.zone = det.zone;
+    draft.situation = det.sit;
+    renderRecordTab();
+  });
+  $('chkShowRecentTraj').addEventListener('change', renderRecordTab);
+
+  // Quick Zone Pills
+  $('quickZonePills').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-qzone]');
+    if (!btn) return;
+    const z = COURT_ZONES.find(x => x.id === btn.dataset.qzone);
+    if (!z) return;
+    draft.zone = z.id; draft.cx = z.cx; draft.cy = z.cy;
+    draft.situation = z.id === 'LW' || z.id === 'RW' ? 'wing'
+      : z.id === '7m' ? '7m'
+      : z.id === 'FB' ? 'fb'
+      : z.id === 'PV' ? 'pivot'
+      : (z.id === '6mL' || z.id === '6mR') ? '6m'
+      : '9m';
+    renderRecordTab();
+  });
+
+  // Perspective toggle
+  $('btnTogglePerspective').addEventListener('click', () => {
+    state.perspective = state.perspective === 'gk' ? 'shooter' : 'gk';
+    saveState();
+    renderAll();
+  });
+
+  // Shared save helper (used by Save button & Quick Mode 1-tap save)
+  function saveCurrentShot(isQuick = false) {
+    const m = getActiveMatch();
+    if (!m) return;
+    const vTime = vid && vid.src ? Math.floor(vid.currentTime) : currentClockSec;
+    const shot = {
+      id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      matchId: m.id,
+      timeSec: currentClockSec,
+      videoTime: vTime,
+      half: $('clockHalf').value,
+      gkId: draft.gkId,
+      shooterId: draft.shooterId,
+      cx: draft.cx, cy: draft.cy, zone: draft.zone,
+      gx: draft.gx, gy: draft.gy, goalZone: draft.goalZone, frame: draft.frame,
+      result: draft.result, situation: draft.situation, technique: draft.technique,
+      tags: [...draft.tags],
+      note: $('shotNoteInput').value.trim()
+    };
+    state.shots.push(shot);
+    draft.tags = [];
+    draft.note = '';
+    $('shotNoteInput').value = '';
+    saveState();
+    renderMatchSelectors();
+    renderRecordTab();
+    if (navigator.vibrate) try { navigator.vibrate(25); } catch (_) {}
+    if (isQuick) {
+      const resTxt = { save: t('resSave'), goal: t('resGoal'), post: t('resPost'), miss: t('resMiss'), block: t('resBlock') }[shot.result] || shot.result;
+      showToast(`${t('qmSavedPrefix')} ${resTxt} • ${getGoalTargetLabel(shot)}`);
+    } else {
+      showToast(t('msgSaved'));
+    }
+  }
+
+  // Quick Mode toggle
+  $('btnQuickModeToggle').addEventListener('click', () => {
+    state.quickMode = !state.quickMode;
+    saveState();
+    renderRecordTab();
+  });
+
+  // Quick Mode sticky outcome selector
+  document.querySelectorAll('.qm-res-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      draft.result = btn.dataset.qmRes;
+      renderRecordTab();
+    });
+  });
+
+  // Interactive Goal Click (exact x/y + 3x3 zone; auto-saves in Quick Mode!)
+  $('recordGoalSvg').addEventListener('click', (e) => {
+    const svg = e.currentTarget;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+
+    if (loc.x >= 45 && loc.x <= 315 && loc.y >= 42 && loc.y <= 222) {
+      const dispGx = Math.max(0.02, Math.min(0.98, (loc.x - 45) / 270));
+      const gy = Math.max(0.02, Math.min(0.98, (loc.y - 42) / 180));
+      draft.gx = state.perspective === 'gk' ? (1 - dispGx) : dispGx;
+      draft.gy = gy;
+      const col = Math.min(2, Math.floor(draft.gx * 3));
+      const row = Math.min(2, Math.floor(draft.gy * 3));
+      draft.goalZone = row * 3 + col;
+      draft.frame = null;
+      if (draft.result === 'miss' || draft.result === 'post') draft.result = 'save';
+    } else if (loc.y < 32 && loc.x >= 40 && loc.x <= 320) {
+      draft.frame = 'bar'; draft.result = 'post';
+    } else if (loc.x < 45) {
+      draft.frame = loc.x > 28 ? 'post_l' : 'wide_l';
+      draft.result = draft.frame === 'post_l' ? 'post' : 'miss';
+    } else if (loc.x > 315) {
+      draft.frame = loc.x < 332 ? 'post_r' : 'wide_r';
+      draft.result = draft.frame === 'post_r' ? 'post' : 'miss';
+    }
+    if (state.quickMode) saveCurrentShot(true);
+    else renderRecordTab();
+  });
+
+  // Frame quick buttons
+  document.querySelectorAll('.frame-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      draft.frame = btn.dataset.frame;
+      draft.result = (draft.frame === 'wide_l' || draft.frame === 'wide_r') ? 'miss' : 'post';
+      if (state.quickMode) saveCurrentShot(true);
+      else renderRecordTab();
+    });
+  });
+
+  // Result buttons
+  document.querySelectorAll('.res-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      draft.result = btn.dataset.res;
+      renderRecordTab();
+    });
+  });
+
+  // GK & Tag pills delegation
+  $('gkSelectorPills').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-gk]');
+    if (!btn) return;
+    draft.gkId = btn.dataset.gk;
+    renderRecordTab();
+  });
+  $('customTagPills').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tag]');
+    if (!btn) return;
+    const tag = btn.dataset.tag;
+    draft.tags = draft.tags.includes(tag) ? draft.tags.filter(x => x !== tag) : [...draft.tags, tag];
+    renderRecordTab();
+  });
+
+  $('shooterSelect').addEventListener('change', (e) => { draft.shooterId = e.target.value; });
+  $('situationSelect').addEventListener('change', (e) => { draft.situation = e.target.value; renderRecordTab(); });
+  $('techniqueSelect').addEventListener('change', (e) => { draft.technique = e.target.value; });
+
+  // Save Shot button
+  $('btnSaveShot').addEventListener('click', () => saveCurrentShot(false));
+
+  // Keyboard shortcuts for rapid laptop/tablet tagging
+  document.addEventListener('keydown', (e) => {
+    if (activeTab !== 'record') return;
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const k = e.key.toLowerCase();
+    if (k === 's') { draft.result = 'save'; renderRecordTab(); }
+    else if (k === 'g') { draft.result = 'goal'; renderRecordTab(); }
+    else if (k === 'p') { draft.result = 'post'; renderRecordTab(); }
+    else if (k === 'm') { draft.result = 'miss'; renderRecordTab(); }
+    else if (k === 'b') { draft.result = 'block'; renderRecordTab(); }
+    else if (k === 'z') { $('btnUndoShot').click(); }
+    else if (k >= '1' && k <= '9') {
+      const dispIdx = parseInt(k, 10) - 1;
+      const rawIdx = rawGoalZoneFromDisp(dispIdx);
+      const col = rawIdx % 3, row = Math.floor(rawIdx / 3);
+      draft.goalZone = rawIdx;
+      draft.gx = (col + 0.5) / 3;
+      draft.gy = (row + 0.5) / 3;
+      draft.frame = null;
+      if (state.quickMode) saveCurrentShot(true);
+      else renderRecordTab();
+    }
+  });
+
+  // Undo last shot in active match
+  $('btnUndoShot').addEventListener('click', () => {
+    for (let i = state.shots.length - 1; i >= 0; i--) {
+      if (state.shots[i].matchId === state.activeMatchId) {
+        state.shots.splice(i, 1);
+        saveState();
+        renderAll();
+        showToast(t('msgUndone'));
+        return;
+      }
+    }
+  });
+
+  // Shot log actions (delete or jump video)
+  $('shotLogBody').addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-del-shot]');
+    if (delBtn) {
+      state.shots = state.shots.filter(s => s.id !== delBtn.dataset.delShot);
+      saveState();
+      renderMatchSelectors();
+      renderRecordTab();
+      return;
+    }
+    const jumpBtn = e.target.closest('[data-jump]');
+    if (jumpBtn && vid.src) {
+      $('videoDrawer').classList.remove('hidden');
+      vid.currentTime = Math.max(0, parseFloat(jumpBtn.dataset.jump) - 2);
+      vid.play();
+    }
+  });
+
+  // Analytics filters
+  ['anaScope', 'anaGK', 'anaHalf', 'anaSituation', 'anaResult', 'chkAnaTraj'].forEach(id => {
+    $(id).addEventListener('change', renderAnalyticsTab);
+  });
+  $('btnResetAnaFilters').addEventListener('click', () => {
+    $('anaGK').value = 'all'; $('anaHalf').value = 'all'; $('anaSituation').value = 'all'; $('anaResult').value = 'all';
+    renderAnalyticsTab();
+  });
+  $('heatmapModeToggle').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-hmode]');
+    if (!btn) return;
+    heatmapMode = btn.dataset.hmode;
+    renderAnalyticsTab();
+  });
+
+  // Scouting
+  $('scoutShooterSelect').addEventListener('change', renderScoutingTab);
+  $('scoutScope').addEventListener('change', renderScoutingTab);
+  $('scoutTableBody').addEventListener('click', (e) => {
+    const tr = e.target.closest('[data-pick-shooter]');
+    if (!tr) return;
+    $('scoutShooterSelect').value = tr.dataset.pickShooter;
+    renderScoutingTab();
+  });
+
+  // Comparison
+  ['cmpGKA', 'cmpGKB', 'cmpScope'].forEach(id => $(id).addEventListener('change', renderCompareTab));
+
+  // New Match Modal
+  const openNewMatch = () => {
+    $('nmDate').value = new Date().toISOString().slice(0, 10);
+    $('newMatchModal').classList.remove('hidden');
+  };
+  $('btnQuickNewMatch').addEventListener('click', openNewMatch);
+  $('btnDataNewMatch').addEventListener('click', openNewMatch);
+  $('btnCancelNewMatch').addEventListener('click', () => $('newMatchModal').classList.add('hidden'));
+  $('formNewMatch').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nm = {
+      id: `m_${Date.now()}`,
+      home: $('nmHome').value.trim() || 'Home',
+      away: $('nmAway').value.trim() || 'Away',
+      date: $('nmDate').value,
+      competition: $('nmComp').value.trim(),
+      homeScore: 0
+    };
+    state.matches.unshift(nm);
+    state.activeMatchId = nm.id;
+    currentClockSec = 0;
+    $('newMatchModal').classList.add('hidden');
+    $('nmAway').value = '';
+    activeTab = 'record';
+    saveState();
+    renderAll();
+  });
+
+  // Quick In-Match Shooter Modal
+  let qsPos = 'LB';
+  let qsHand = 'R';
+  function styleQSPills() {
+    document.querySelectorAll('.qs-pos-btn').forEach(btn => {
+      const act = btn.dataset.qsPos === qsPos;
+      btn.classList.toggle('bg-[var(--primary)]', act);
+      btn.classList.toggle('text-[var(--primary-foreground)]', act);
+      btn.classList.toggle('border-[var(--primary)]', act);
+      btn.classList.toggle('bg-[var(--content)]', !act);
+      btn.classList.toggle('border-[var(--border)]', !act);
+    });
+    document.querySelectorAll('.qs-hand-btn').forEach(btn => {
+      const act = btn.dataset.qsHand === qsHand;
+      btn.classList.toggle('bg-[var(--primary)]', act);
+      btn.classList.toggle('text-[var(--primary-foreground)]', act);
+      btn.classList.toggle('border-[var(--primary)]', act);
+      btn.classList.toggle('bg-[var(--content)]', !act);
+      btn.classList.toggle('border-[var(--border)]', !act);
+    });
+  }
+  function openQuickShooterModal() {
+    const zToPos = { LW: 'LW', RW: 'RW', LB: 'LB', CB: 'CB', RB: 'RB', PV: 'PV', '6mL': 'LB', '6mR': 'RB' };
+    qsPos = zToPos[draft.zone] || 'CB';
+    qsHand = (qsPos === 'RW' || qsPos === 'RB') ? 'L' : 'R';
+    $('qsNum').value = '';
+    $('qsName').value = '';
+    styleQSPills();
+    $('quickShooterModal').classList.remove('hidden');
+    setTimeout(() => $('qsNum').focus(), 80);
+  }
+  function closeQuickShooterModal() {
+    $('quickShooterModal').classList.add('hidden');
+  }
+  $('btnQuickAddShooter').addEventListener('click', openQuickShooterModal);
+  $('btnQmAddShooter').addEventListener('click', openQuickShooterModal);
+  $('btnCloseQS').addEventListener('click', closeQuickShooterModal);
+  $('btnCancelQS').addEventListener('click', closeQuickShooterModal);
+  $('quickShooterModal').addEventListener('click', (e) => {
+    if (e.target === $('quickShooterModal')) closeQuickShooterModal();
+  });
+  document.querySelectorAll('.qs-pos-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      qsPos = btn.dataset.qsPos;
+      styleQSPills();
+    });
+  });
+  document.querySelectorAll('.qs-hand-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      qsHand = btn.dataset.qsHand;
+      styleQSPills();
+    });
+  });
+  $('formQuickShooter').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const num = parseInt($('qsNum').value, 10);
+    if (Number.isNaN(num) || num < 0 || num > 99) return;
+    const customName = $('qsName').value.trim();
+    const existing = state.shooters.find(s => Number(s.number) === num);
+    if (existing) {
+      existing.pos = qsPos;
+      existing.hand = qsHand;
+      if (customName) existing.name = customName;
+      draft.shooterId = existing.id;
+      showToast(`${t('msgPlayerSelected')}: #${existing.number} (${existing.pos})`);
+    } else {
+      const sh = {
+        id: `sh_${Date.now()}`,
+        number: num,
+        name: customName || `${t('defaultPlayerName')} #${num}`,
+        pos: qsPos,
+        hand: qsHand
+      };
+      state.shooters.push(sh);
+      draft.shooterId = sh.id;
+      showToast(`${t('msgPlayerAdded')}: #${sh.number} (${sh.pos})`);
+    }
+    if (navigator.vibrate) try { navigator.vibrate(20); } catch (_) {}
+    closeQuickShooterModal();
+    saveState();
+    renderRecordTab();
+  });
+
+  // Data tab management
+  $('matchesList').addEventListener('click', (e) => {
+    const openBtn = e.target.closest('[data-open-match]');
+    if (openBtn) {
+      state.activeMatchId = openBtn.dataset.openMatch;
+      saveState();
+      activeTab = 'record';
+      renderAll();
+      return;
+    }
+    const delBtn = e.target.closest('[data-del-match]');
+    if (delBtn && confirm(t('msgConfirmDelMatch'))) {
+      const id = delBtn.dataset.delMatch;
+      state.matches = state.matches.filter(m => m.id !== id);
+      state.shots = state.shots.filter(s => s.matchId !== id);
+      if (state.activeMatchId === id) state.activeMatchId = state.matches[0]?.id || '';
+      saveState();
+      renderAll();
+    }
+  });
+
+  $('formAddGK').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.gks.push({ id: `gk_${Date.now()}`, number: parseInt($('gkNumInput').value, 10), name: $('gkNameInput').value.trim() });
+    $('gkNumInput').value = ''; $('gkNameInput').value = '';
+    saveState(); renderDataTab();
+  });
+  $('gkRosterList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-del-gk]');
+    if (!btn) return;
+    state.gks = state.gks.filter(g => g.id !== btn.dataset.delGk);
+    saveState(); renderDataTab();
+  });
+
+  $('formAddShooter').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.shooters.push({
+      id: `sh_${Date.now()}`,
+      number: parseInt($('shNumInput').value, 10),
+      name: $('shNameInput').value.trim(),
+      pos: $('shPosInput').value,
+      hand: $('shHandInput').value
+    });
+    $('shNumInput').value = ''; $('shNameInput').value = '';
+    saveState(); renderDataTab();
+  });
+  $('shooterRosterList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-del-sh]');
+    if (!btn) return;
+    state.shooters = state.shooters.filter(s => s.id !== btn.dataset.delSh);
+    saveState(); renderDataTab();
+  });
+
+  $('formAddTag').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = $('tagInput').value.trim();
+    if (val && !state.tags.includes(val)) state.tags.push(val);
+    $('tagInput').value = '';
+    saveState(); renderDataTab();
+  });
+  $('tagsManageList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-del-tag]');
+    if (!btn) return;
+    state.tags = state.tags.filter(x => x !== btn.dataset.delTag);
+    saveState(); renderDataTab();
+  });
+
+  // JSON Export / Import / CSV / Demo
+  $('btnExportJSON').addEventListener('click', () => {
+    const content = JSON.stringify(state, null, 2);
+    const filename = 'gkpro-handball-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    if (window.AndroidBridge && window.AndroidBridge.saveTextFile) {
+      window.AndroidBridge.saveTextFile(filename, 'application/json', content);
+      showToast(t('msgExported'));
+      return;
+    }
+    const blob = new Blob([content], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    showToast(t('msgExported'));
+  });
+  $('importJSONInput').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (data && Array.isArray(data.matches) && Array.isArray(data.shots)) {
+          state = data;
+          saveState();
+          renderAll();
+          showToast(t('msgImported'));
+        } else showToast(t('msgInvalidJSON'));
+      } catch (_) { showToast(t('msgInvalidJSON')); }
+    };
+    reader.readAsText(file);
+  });
+  $('btnExportCSV').addEventListener('click', () => {
+    const headers = ['Match', 'Half', 'Time', 'Goalkeeper', 'Shooter', 'CourtZone', 'Situation', 'GoalTarget', 'Technique', 'Result', 'Tags', 'Note'];
+    const rows = state.shots.map(s => {
+      const m = state.matches.find(x => x.id === s.matchId);
+      return [
+        m ? `${m.home} vs ${m.away}` : s.matchId,
+        s.half, fmtTime(s.timeSec), getGKName(s.gkId), getShooterLabel(s.shooterId),
+        s.zone, s.situation, getGoalTargetLabel(s), s.technique, s.result,
+        (s.tags || []).join(' | '), s.note || ''
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+    });
+    const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const filename = 'gkpro-handball-shots-' + new Date().toISOString().slice(0, 10) + '.csv';
+    if (window.AndroidBridge && window.AndroidBridge.saveTextFile) {
+      window.AndroidBridge.saveTextFile(filename, 'text/csv', csv);
+    } else {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+    showToast(t('msgExported'));
+  });
+  $('btnLoadDemo').addEventListener('click', () => {
+    if (!confirm(t('msgConfirmDemo'))) return;
+    state = createDemoState();
+    saveState();
+    renderAll();
+    showToast(t('msgImported'));
+  });
+
+  // Boot
+  renderAll();
+})();
+</script>
+</body>
+</html>

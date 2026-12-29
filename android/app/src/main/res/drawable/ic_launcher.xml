@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Background -->
+    <path android:fillColor="#0f766e" android:pathData="M0,0h108v108h-108z" />
+    <!-- Outer subtle circle -->
+    <path android:fillColor="#14b8a6" android:fillAlpha="0.28"
+        android:pathData="M54,10 A44,44 0 1,0 54,98 A44,44 0 1,0 54,10z" />
+    <!-- Handball goal frame -->
+    <path android:fillColor="#ffffff"
+        android:pathData="M24,30 h60 v42 h-7 v-35 h-46 v35 h-7 z" />
+    <!-- Goal red stripes accents -->
+    <path android:fillColor="#ef4444"
+        android:pathData="M24,30 h10 v7 h-10 z M44,30 h10 v7 h-10 z M64,30 h10 v7 h-10 z M24,44 h7 v9 h-7 z M24,62 h7 v10 h-7 z M77,44 h7 v9 h-7 z M77,62 h7 v10 h-7 z" />
+    <!-- Subtle net crossbars -->
+    <path android:fillColor="#ffffff" android:fillAlpha="0.32"
+        android:pathData="M46,37 h1.5 v33 h-1.5 z M60.5,37 h1.5 v33 h-1.5 z M31,49 h46 v1.5 h-46 z M31,61 h46 v1.5 h-46 z" />
+    <!-- Handball ball save badge -->
+    <path android:fillColor="#fbbf24"
+        android:pathData="M54,48 A9,9 0 1,0 54,66 A9,9 0 1,0 54,48z" />
+    <path android:fillColor="#0f172a"
+        android:pathData="M54,52 l4,3 -1.5,5 h-5 l-1.5,-5 z" />
+    <!-- Label GK bar -->
+    <path android:fillColor="#042f2e" android:pathData="M34,76 h40 a6,6 0 0,1 0,12 h-40 a6,6 0 0,1 0,-12 z" />
+    <path android:fillColor="#ffffff"
+        android:pathData="M45,79 h5 v1.5 h-3.5 v5 h3.5 v-2 h-2 v-1.5 h3.5 v5 h-6.5 z M56,79 h1.5 v3.2 l3,-3.2 h2 l-3.2,3.4 3.4,4.6 h-2 l-2.5,-3.5 -0.7,0.7 v2.8 h-1.5 z" />
+</vector>
