@@ -64,7 +64,7 @@
     }
   }
   body { background-color: var(--background); color: var(--foreground); }
-  button, select, input { -webkit-tap-highlight-color: transparent; }
+  button, select, input, textarea { -webkit-tap-highlight-color: transparent; }
 
     * { box-sizing: border-box; }
     html, body {
@@ -290,12 +290,16 @@
           </div>
 
           <!-- Opposing Shooter -->
-          <div class="space-y-1">
-            <label class="text-xs font-semibold text-[var(--muted-foreground)] block" data-i18n="labelShooter">اللاعب المصوّب (الخصم)</label>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <label class="text-xs font-semibold text-[var(--muted-foreground)] block" data-i18n="labelShooter">اللاعب المصوّب (الخصم)</label>
+              <button type="button" id="btnJumpToScoutBoard" class="text-xs font-semibold text-[var(--link)] hover:underline cursor-pointer whitespace-nowrap" data-i18n="openPlayersBoard">لوحة المقارنة والتقارير</button>
+            </div>
             <div class="flex items-center gap-1.5">
               <select id="shooterSelect" class="flex-1 min-w-0 h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-medium"></select>
               <button type="button" id="btnQuickAddShooter" class="h-8 px-2.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90 cursor-pointer shrink-0 whitespace-nowrap" data-i18n="quickAddShort">+ لاعب</button>
             </div>
+            <div id="shooterBoardChips" class="flex flex-wrap gap-1 pt-0.5 max-h-[82px] overflow-y-auto"></div>
           </div>
 
           <!-- Situation & Technique -->
@@ -462,42 +466,89 @@
     </section>
 
     <!-- ========================================================= -->
-    <!-- TAB 3: SHOOTER SCOUTING                                   -->
+    <!-- TAB 3: PLAYERS BOARD, COMPARISON & SCOUTING REPORTS       -->
     <!-- ========================================================= -->
     <section id="tab-scouting" class="tab-panel hidden space-y-3 sm:space-y-4">
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-sm font-bold" data-i18n="scoutSelectLabel">اختر مهاجم الخصم لتحليل عاداته:</span>
+          <span class="text-sm font-bold" data-i18n="scoutSelectLabel">لوحة اللاعبين والمقارنة والتقارير:</span>
           <select id="scoutShooterSelect" class="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-semibold"></select>
           <select id="scoutScope" class="h-8 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs">
             <option value="all" data-i18n="scopeAll">كل المباريات</option>
             <option value="match" data-i18n="scopeMatch">المباراة الحالية</option>
           </select>
         </div>
-        <span id="scoutTipBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)]"></span>
+        <div class="no-print flex flex-wrap items-center gap-1.5">
+          <button type="button" id="btnPrintScouting" class="h-8 px-2.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-90" data-i18n="printScoutingReport">تقرير PDF للاعبين</button>
+          <button type="button" id="btnExportShootersCSV" class="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-semibold cursor-pointer hover:opacity-80" data-i18n="exportShootersCSV">تصدير تقارير CSV</button>
+        </div>
       </div>
 
+      <!-- 1-Tap Visual Players Board (Click card to inspect, tap Compare to pin up to 2 players!) -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-sm font-bold" data-i18n="playersBoardTitle">لوحة اللاعبين السريعة (اضغط للتحليل أو المقارنة)</h3>
+            <span id="scoutCmpHint" class="text-xs text-[var(--muted-foreground)]"></span>
+          </div>
+          <div class="no-print flex items-center gap-1.5">
+            <button type="button" id="btnClearShCmp" class="hidden h-7 px-2 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs cursor-pointer" data-i18n="clearCompare">إلغاء المقارنة</button>
+            <button type="button" id="btnBoardQuickAdd" class="h-7 px-2.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer hover:opacity-90" data-i18n="quickAddPlayer">+ رقم لاعب</button>
+          </div>
+        </div>
+        <div id="scoutPlayersBoard" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+      </div>
+
+      <!-- Side-by-Side 2-Player Comparison Panel (auto-shown when 2 players are pinned!) -->
+      <div id="shooterCompareSection" class="print-card hidden bg-[var(--card)] border-2 border-[var(--primary)]/50 rounded-xl p-3 sm:p-4 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold" data-i18n="shCmpTitle">مقارنة مباشرة بين لاعبين</h3>
+          <span id="shCmpSubtitle" class="text-xs font-semibold text-[var(--primary)]"></span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-[var(--content)] rounded-xl p-2.5 border border-[var(--card-border)] space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <strong id="shCmpNameA" class="text-sm">—</strong>
+              <span id="shCmpStatA" class="text-xs font-extrabold tabular-nums text-[var(--primary)]">0%</span>
+            </div>
+            <svg id="shCmpGoalA" viewBox="0 0 360 248" class="w-full h-auto block rounded-lg border border-[var(--card-border)] bg-[var(--card)]"></svg>
+          </div>
+          <div class="bg-[var(--content)] rounded-xl p-2.5 border border-[var(--card-border)] space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <strong id="shCmpNameB" class="text-sm">—</strong>
+              <span id="shCmpStatB" class="text-xs font-extrabold tabular-nums text-[var(--chart-2)]">0%</span>
+            </div>
+            <svg id="shCmpGoalB" viewBox="0 0 360 248" class="w-full h-auto block rounded-lg border border-[var(--card-border)] bg-[var(--card)]"></svg>
+          </div>
+        </div>
+        <div id="shCmpMetrics" class="space-y-2.5 pt-1"></div>
+      </div>
+
+      <!-- Active Player Scouting Details -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span id="scoutTipBadge" class="text-xs font-semibold px-3 py-1 rounded-full bg-[var(--card)] border border-[var(--border)]"></span>
+      </div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
         <!-- Shooter Goal Heatmap -->
-        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+        <div class="print-card lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
           <h3 class="text-sm font-bold" data-i18n="scoutGoalTitle">الزوايا المفضلة للمصوّب</h3>
           <div class="rounded-lg border border-[var(--card-border)] bg-[var(--content)] overflow-hidden">
             <svg id="scoutGoalSvg" viewBox="0 0 360 248" class="w-full h-auto block"></svg>
           </div>
         </div>
         <!-- Shooter Court Origins -->
-        <div class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+        <div class="print-card lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
           <h3 class="text-sm font-bold" data-i18n="scoutCourtTitle">أماكن انطلاق تصويباته</h3>
           <div class="rounded-lg border border-[var(--card-border)] bg-[var(--content)] overflow-hidden">
             <svg id="scoutCourtSvg" viewBox="0 0 360 238" class="w-full h-auto block"></svg>
           </div>
         </div>
-        <!-- Shooter Insights Card -->
-        <div class="lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3" id="scoutProfileCard"></div>
+        <!-- Shooter Insights & Report Note Card -->
+        <div class="print-card lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3" id="scoutProfileCard"></div>
       </div>
 
       <!-- Shooters Ranking Table -->
-      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
+      <div class="print-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-2">
         <h3 class="text-sm font-bold" data-i18n="shootersTableTitle">ملخص جميع مصوّبي الخصم</h3>
         <div class="overflow-x-auto">
           <table class="w-full text-xs border-collapse">
@@ -510,6 +561,7 @@
                 <th class="py-2 px-2 text-center font-semibold" data-i18n="saves">تصديات</th>
                 <th class="py-2 px-2 text-center font-semibold" data-i18n="effPct">فعالية التهديف</th>
                 <th class="py-2 px-2 text-start font-semibold" data-i18n="favCorner">أكثر زاوية استهدافاً</th>
+                <th class="py-2 px-2 text-start font-semibold" data-i18n="reportNoteCol">تقرير / ملاحظة</th>
               </tr>
             </thead>
             <tbody id="scoutTableBody"></tbody>
@@ -632,6 +684,7 @@
             </label>
             <button id="btnExportCSV" class="h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-semibold cursor-pointer hover:opacity-80" data-i18n="exportCSV">تصدير Excel CSV</button>
             <button id="btnLoadDemo" class="h-8 px-3 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-medium cursor-pointer hover:opacity-80" data-i18n="loadDemo">استعادة بيانات تجريبية</button>
+            <button id="btnClearAllData" class="h-8 px-3 rounded-md border border-[var(--error)] text-[var(--error)] bg-[var(--content)] text-xs font-bold cursor-pointer hover:opacity-85" data-i18n="clearAllData">مسح كل البيانات</button>
           </div>
         </div>
       </div>
@@ -816,7 +869,30 @@
       posLW: 'ج.أيسر', posLB: 'ظ.أيسر', posCB: 'ص.ألعاب', posRB: 'ظ.أيمن', posRW: 'ج.أيمن', posPV: 'دائر',
       msgPlayerAdded: 'تم إضافة واختيار اللاعب',
       msgPlayerSelected: 'تم اختيار اللاعب المسجّل',
-      defaultPlayerName: 'لاعب'
+      defaultPlayerName: 'لاعب',
+      openPlayersBoard: 'لوحة المقارنة والتقارير',
+      printScoutingReport: 'تقرير PDF للاعبين',
+      exportShootersCSV: 'تصدير تقارير CSV',
+      playersBoardTitle: 'لوحة اللاعبين السريعة (اضغط للتحليل أو المقارنة)',
+      clearCompare: 'إلغاء المقارنة',
+      shCmpTitle: 'مقارنة مباشرة بين لاعبين',
+      reportNoteCol: 'تقرير / ملاحظة',
+      compareBtn: 'مقارنة',
+      comparedBtn: 'مختار ✓',
+      cmpHintSelect: 'اختر لاعبين للمقارنة المباشرة',
+      cmpHintOne: 'اختر لاعباً ثانياً لإظهار المقارنة',
+      playerReportLabel: 'تقرير / ملاحظة تكتيكية على اللاعب',
+      playerReportPh: 'مثال: ينتظر تحرك الحارس في رمية الـ 7م...',
+      saveReportBtn: 'حفظ التقرير',
+      msgReportSaved: 'تم حفظ تقرير اللاعب ✓',
+      clearAllData: 'مسح كل البيانات',
+      msgConfirmClearAll: 'هل أنت متأكد من مسح جميع المباريات واللاعبين والحراس والتصويبات؟ لن يمكن التراجع إلا إذا كان لديك نسخة JSON احتياطية.',
+      msgAllCleared: 'تم مسح جميع البيانات — القائمة فارغة الآن',
+      noMatchesYet: 'لا توجد مباريات مسجّلة',
+      noGKsYet: 'لا يوجد حراس مسجّلون',
+      noShootersYet: 'لا يوجد لاعبون مسجّلون',
+      noTagsYet: 'لا توجد وسوم مخصصة',
+      createMatchFirst: 'أنشئ مباراة أولاً لبدء تسجيل اللقطات'
     },
     en: {
       appTitle: 'GK Pro — Handball Analysis',
@@ -861,7 +937,7 @@
       trendTitle: 'Performance Trend (10-min intervals)',
       saves: 'Saves', goals: 'Goals', shots: 'Shots', savePct: 'Save %', missPost: 'Miss / Post',
       sot: 'On Target', effPct: 'Goal %',
-      scoutSelectLabel: 'Scout opposing shooter:',
+      scoutSelectLabel: 'Players Board, Comparison & Reports:',
       scoutGoalTitle: 'Preferred Goal Targets',
       scoutCourtTitle: 'Shot Release Locations',
       shootersTableTitle: 'All Opposing Shooters',
@@ -910,7 +986,30 @@
       posLW: 'LW', posLB: 'LB', posCB: 'CB', posRB: 'RB', posRW: 'RW', posPV: 'PV',
       msgPlayerAdded: 'Player added & selected',
       msgPlayerSelected: 'Existing player selected',
-      defaultPlayerName: 'Player'
+      defaultPlayerName: 'Player',
+      openPlayersBoard: 'Compare & Reports',
+      printScoutingReport: 'Players PDF Report',
+      exportShootersCSV: 'Export Reports CSV',
+      playersBoardTitle: '1-Tap Players Board (Inspect or Compare)',
+      clearCompare: 'Clear Compare',
+      shCmpTitle: 'Side-by-Side Player Comparison',
+      reportNoteCol: 'Report / Note',
+      compareBtn: 'Compare',
+      comparedBtn: 'Pinned ✓',
+      cmpHintSelect: 'Pick 2 players to compare side by side',
+      cmpHintOne: 'Pick 1 more player to compare',
+      playerReportLabel: 'Scouting Report Note',
+      playerReportPh: 'e.g. Waits for GK movement on 7m...',
+      saveReportBtn: 'Save Report',
+      msgReportSaved: 'Player report saved ✓',
+      clearAllData: 'Clear All Data',
+      msgConfirmClearAll: 'Delete ALL matches, players, goalkeepers, tags, and shots? This cannot be undone unless you have a JSON backup.',
+      msgAllCleared: 'All data cleared — lists are empty',
+      noMatchesYet: 'No matches saved',
+      noGKsYet: 'No goalkeepers saved',
+      noShootersYet: 'No players saved',
+      noTagsYet: 'No custom tags',
+      createMatchFirst: 'Create a match first to record shots'
     }
   };
 
@@ -1078,6 +1177,7 @@
   // ---------------- STATE ----------------
   let state = loadState();
   let activeTab = 'record';
+  let selectedCmpShooters = [];
   let heatmapMode = 'savepct'; // 'savepct' | 'volume' | 'goals' | 'dots'
   let clockRunning = false;
   let clockInterval = null;
@@ -1522,6 +1622,15 @@
 
   function renderMatchSelectors() {
     const sel = $('activeMatchSelect');
+    if (!state.matches.length) {
+      sel.innerHTML = `<option value="">${t('noMatchesYet')}</option>`;
+      $('headerMatchSubtitle').textContent = t('noMatchesYet');
+      $('sbHomeName').textContent = '—';
+      $('sbAwayName').textContent = '—';
+      $('sbHomeScore').textContent = '0';
+      $('sbAwayScore').textContent = '0';
+      return;
+    }
     sel.innerHTML = state.matches.map(m =>
       `<option value="${m.id}" ${m.id === state.activeMatchId ? 'selected' : ''}>${m.home} × ${m.away} (${m.date})</option>`
     ).join('');
@@ -1627,16 +1736,29 @@
     });
 
     // GK selector pills
-    if (!state.gks.find(g => g.id === draft.gkId) && state.gks.length) draft.gkId = state.gks[0].id;
-    $('gkSelectorPills').innerHTML = state.gks.map(g => {
-      const act = draft.gkId === g.id;
-      return `<button data-gk="${g.id}" class="px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer transition ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--content)] border-[var(--border)] hover:opacity-80'}">#${g.number} ${g.name}</button>`;
-    }).join('');
+    if (!state.gks.find(g => g.id === draft.gkId)) draft.gkId = state.gks[0]?.id || '';
+    $('gkSelectorPills').innerHTML = state.gks.length
+      ? state.gks.map(g => {
+          const act = draft.gkId === g.id;
+          return `<button data-gk="${g.id}" class="px-2.5 py-1 rounded-md text-xs font-semibold border cursor-pointer transition ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--content)] border-[var(--border)] hover:opacity-80'}">#${g.number} ${g.name}</button>`;
+        }).join('')
+      : `<span class="text-xs text-[var(--muted-foreground)]">${t('noGKsYet')}</span>`;
 
-    // Shooter dropdown
-    $('shooterSelect').innerHTML = state.shooters.map(s =>
-      `<option value="${s.id}" ${draft.shooterId === s.id ? 'selected' : ''}>#${s.number} ${s.name} (${s.pos})</option>`
-    ).join('');
+    // Shooter dropdown + 1-tap jersey board
+    if (!state.shooters.find(s => s.id === draft.shooterId)) draft.shooterId = state.shooters[0]?.id || '';
+    $('shooterSelect').innerHTML = state.shooters.length
+      ? state.shooters.map(s =>
+          `<option value="${s.id}" ${draft.shooterId === s.id ? 'selected' : ''}>#${s.number} ${s.name} (${s.pos})</option>`
+        ).join('')
+      : `<option value="">${t('unknownShooter')}</option>`;
+
+    $('shooterBoardChips').innerHTML = state.shooters.length
+      ? state.shooters.map(s => {
+          const act = draft.shooterId === s.id;
+          const sc = calcStats(matchShots.filter(x => x.shooterId === s.id));
+          return `<button type="button" data-pick-shchip="${s.id}" class="px-2 py-1 rounded-md text-xs font-semibold border cursor-pointer transition inline-flex items-center gap-1 ${act ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--content)] text-[var(--foreground)] border-[var(--border)] hover:opacity-85'}"><span class="tabular-nums font-extrabold">#${s.number}</span><span class="opacity-80">${s.pos}</span>${sc.total > 0 ? `<span class="tabular-nums opacity-75">(${sc.goals}/${sc.sot})</span>` : ''}</button>`;
+        }).join('')
+      : `<span class="text-xs text-[var(--muted-foreground)]">${t('noShootersYet')}</span>`;
 
     // Situation & Technique dropdowns
     $('situationSelect').innerHTML = SITUATIONS.map(s =>
@@ -1865,38 +1987,131 @@
     renderTrendChart(filtered);
   }
 
-  // ---------------- RENDER: TAB 3 SCOUTING ----------------
-  function renderScoutingTab() {
-    const scope = $('scoutScope').value;
-    const sel = $('scoutShooterSelect');
-    const prev = sel.value || state.shooters[0]?.id;
-    sel.innerHTML = state.shooters.map(s => `<option value="${s.id}">#${s.number} ${s.name} (${s.pos})</option>`).join('');
-    if (state.shooters.some(s => s.id === prev)) sel.value = prev;
-    const shooterId = sel.value;
-
-    const pool = state.shots.filter(s => scope === 'all' || s.matchId === state.activeMatchId);
-    const shShots = pool.filter(s => s.shooterId === shooterId);
-    const shObj = getShooter(shooterId);
-    const st = calcStats(shShots);
-
-    // Goal heatmap in volume mode so GK sees where shooter shoots most!
-    renderGoalHeatmapSVG($('scoutGoalSvg'), shShots, 'volume');
-    renderCourtWithShots($('scoutCourtSvg'), shShots, { showTraj: true, dotR: 5 });
-
-    // Favorite corner calculation
+  // ---------------- RENDER: TAB 3 PLAYERS BOARD, COMPARISON & SCOUTING ----------------
+  function getFavCornerAndTech(shots) {
     const zCounts = Array(9).fill(0);
-    shShots.forEach(s => { if (!s.frame && s.goalZone != null) zCounts[s.goalZone]++; });
+    shots.forEach(s => { if (!s.frame && s.goalZone != null) zCounts[s.goalZone]++; });
     const maxZ = Math.max(...zCounts);
     const favZIdx = maxZ > 0 ? zCounts.indexOf(maxZ) : null;
     const onTargetTotal = zCounts.reduce((a, b) => a + b, 0);
     const favPct = onTargetTotal > 0 ? Math.round((maxZ / onTargetTotal) * 100) : 0;
-
-    // Favorite technique
     const tCounts = {};
-    shShots.forEach(s => { tCounts[s.technique] = (tCounts[s.technique] || 0) + 1; });
-    const favTechId = Object.entries(tCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+    shots.forEach(s => { tCounts[s.technique] = (tCounts[s.technique] || 0) + 1; });
+    const favTechId = Object.entries(tCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    return { favZIdx, favPct, favTechId };
+  }
 
-    // Tactical Tip
+  function renderScoutingTab() {
+    const scope = $('scoutScope').value;
+    const pool = state.shots.filter(s => scope === 'all' || s.matchId === state.activeMatchId);
+    selectedCmpShooters = selectedCmpShooters.filter(id => state.shooters.some(s => s.id === id));
+
+    const sel = $('scoutShooterSelect');
+    const prev = sel.value || state.shooters[0]?.id || '';
+    sel.innerHTML = state.shooters.length
+      ? state.shooters.map(s => `<option value="${s.id}">#${s.number} ${s.name} (${s.pos})</option>`).join('')
+      : `<option value="">${t('noShootersYet')}</option>`;
+    if (state.shooters.some(s => s.id === prev)) sel.value = prev;
+    const shooterId = sel.value;
+
+    // 1-Tap Players Board
+    $('scoutCmpHint').textContent = selectedCmpShooters.length === 0
+      ? t('cmpHintSelect')
+      : selectedCmpShooters.length === 1
+        ? t('cmpHintOne')
+        : '';
+    $('btnClearShCmp').classList.toggle('hidden', selectedCmpShooters.length === 0);
+
+    $('scoutPlayersBoard').innerHTML = state.shooters.length
+      ? state.shooters.map(sh => {
+          const list = pool.filter(s => s.shooterId === sh.id);
+          const s = calcStats(list);
+          const isSel = sh.id === shooterId;
+          const isCmp = selectedCmpShooters.includes(sh.id);
+          const { favZIdx } = getFavCornerAndTech(list);
+          return `
+            <div data-board-pick="${sh.id}" class="p-2.5 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-1.5 ${isSel ? 'border-[var(--primary)] bg-[var(--primary)]/10 shadow-sm' : 'border-[var(--card-border)] bg-[var(--content)] hover:border-[var(--primary)]/60'}">
+              <div class="flex items-start justify-between gap-1">
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold tabular-nums leading-tight">#${sh.number}</div>
+                  <div class="text-xs font-semibold truncate">${sh.name}</div>
+                </div>
+                <span class="px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--card)] border border-[var(--border)] shrink-0">${sh.pos}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs tabular-nums">
+                <span class="text-[var(--error)] font-bold">${s.goals}/${s.sot}</span>
+                <span class="font-extrabold">${s.effPct}%</span>
+              </div>
+              <div class="flex items-center justify-between gap-1 pt-1 border-t border-[var(--card-border)]">
+                <span class="text-xs text-[var(--muted-foreground)] truncate">${favZIdx != null ? getGoalZoneDisplayLabel(favZIdx) : '—'}</span>
+                <button type="button" data-cmp-pin="${sh.id}" class="no-print px-1.5 py-0.5 rounded text-xs font-semibold border cursor-pointer shrink-0 ${isCmp ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground)]'}">
+                  ${isCmp ? t('comparedBtn') : t('compareBtn')}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : `<div class="col-span-full py-6 text-center text-xs text-[var(--muted-foreground)]">${t('noShootersYet')}</div>`;
+
+    // 2-Player Side-by-Side Comparison Section
+    const cmpBox = $('shooterCompareSection');
+    if (selectedCmpShooters.length === 2) {
+      cmpBox.classList.remove('hidden');
+      const [idA, idB] = selectedCmpShooters;
+      const shA = getShooter(idA), shB = getShooter(idB);
+      const listA = pool.filter(s => s.shooterId === idA);
+      const listB = pool.filter(s => s.shooterId === idB);
+      const sA = calcStats(listA), sB = calcStats(listB);
+      const fA = getFavCornerAndTech(listA), fB = getFavCornerAndTech(listB);
+
+      $('shCmpNameA').textContent = shA ? `#${shA.number} ${shA.name} (${shA.pos})` : '—';
+      $('shCmpNameB').textContent = shB ? `#${shB.number} ${shB.name} (${shB.pos})` : '—';
+      $('shCmpStatA').textContent = `${sA.effPct}% (${sA.goals}/${sA.sot})`;
+      $('shCmpStatB').textContent = `${sB.effPct}% (${sB.goals}/${sB.sot})`;
+      $('shCmpSubtitle').textContent = `${shA ? '#' + shA.number : ''} VS ${shB ? '#' + shB.number : ''}`;
+
+      renderGoalHeatmapSVG($('shCmpGoalA'), listA, 'volume');
+      renderGoalHeatmapSVG($('shCmpGoalB'), listB, 'volume');
+
+      const cmpRows = [
+        { label: t('effPct'), aVal: `${sA.effPct}%`, bVal: `${sB.effPct}%`, aPct: sA.effPct, bPct: sB.effPct },
+        { label: t('shots'), aVal: sA.total, bVal: sB.total, aPct: Math.min(100, sA.total * 10), bPct: Math.min(100, sB.total * 10) },
+        { label: t('goals'), aVal: sA.goals, bVal: sB.goals, aPct: Math.min(100, sA.goals * 15), bPct: Math.min(100, sB.goals * 15) },
+        { label: getSitLabel('9m'), aVal: `${calcStats(listA.filter(x => x.situation === '9m')).effPct}%`, bVal: `${calcStats(listB.filter(x => x.situation === '9m')).effPct}%`, aPct: calcStats(listA.filter(x => x.situation === '9m')).effPct, bPct: calcStats(listB.filter(x => x.situation === '9m')).effPct },
+        { label: getSitLabel('6m'), aVal: `${calcStats(listA.filter(x => x.situation === '6m' || x.situation === 'pivot')).effPct}%`, bVal: `${calcStats(listB.filter(x => x.situation === '6m' || x.situation === 'pivot')).effPct}%`, aPct: calcStats(listA.filter(x => x.situation === '6m' || x.situation === 'pivot')).effPct, bPct: calcStats(listB.filter(x => x.situation === '6m' || x.situation === 'pivot')).effPct },
+        { label: getSitLabel('wing'), aVal: `${calcStats(listA.filter(x => x.situation === 'wing')).effPct}%`, bVal: `${calcStats(listB.filter(x => x.situation === 'wing')).effPct}%`, aPct: calcStats(listA.filter(x => x.situation === 'wing')).effPct, bPct: calcStats(listB.filter(x => x.situation === 'wing')).effPct }
+      ];
+      $('shCmpMetrics').innerHTML = cmpRows.map(r => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <strong class="tabular-nums text-[var(--primary)]">${r.aVal}</strong>
+            <span class="font-semibold">${r.label}</span>
+            <strong class="tabular-nums text-[var(--chart-2)]">${r.bVal}</strong>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 h-2">
+            <div class="bg-[var(--content)] rounded-full overflow-hidden flex justify-end border border-[var(--card-border)]"><div class="h-full bg-[var(--primary)]" style="width:${r.aPct}%"></div></div>
+            <div class="bg-[var(--content)] rounded-full overflow-hidden flex justify-start border border-[var(--card-border)]"><div class="h-full bg-[var(--chart-2)]" style="width:${r.bPct}%"></div></div>
+          </div>
+        </div>
+      `).join('') + `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-[var(--card-border)] text-xs">
+          <div class="bg-[var(--content)] rounded-lg p-2"><strong>${t('favCorner')}:</strong> ${fA.favZIdx != null ? getGoalZoneDisplayLabel(fA.favZIdx) : '—'} • ${fA.favTechId ? getTechLabel(fA.favTechId) : '—'}${shA?.reportNote ? `<div class="text-[var(--muted-foreground)] mt-1">${shA.reportNote}</div>` : ''}</div>
+          <div class="bg-[var(--content)] rounded-lg p-2"><strong>${t('favCorner')}:</strong> ${fB.favZIdx != null ? getGoalZoneDisplayLabel(fB.favZIdx) : '—'} • ${fB.favTechId ? getTechLabel(fB.favTechId) : '—'}${shB?.reportNote ? `<div class="text-[var(--muted-foreground)] mt-1">${shB.reportNote}</div>` : ''}</div>
+        </div>
+      `;
+    } else {
+      cmpBox.classList.add('hidden');
+    }
+
+    // Active Shooter Detail
+    const shShots = shooterId ? pool.filter(s => s.shooterId === shooterId) : [];
+    const shObj = shooterId ? getShooter(shooterId) : null;
+    const st = calcStats(shShots);
+    const { favZIdx, favPct, favTechId } = getFavCornerAndTech(shShots);
+
+    renderGoalHeatmapSVG($('scoutGoalSvg'), shShots, 'volume');
+    renderCourtWithShots($('scoutCourtSvg'), shShots, { showTraj: true, dotR: 5 });
+
     const favLabel = favZIdx != null ? getGoalZoneDisplayLabel(favZIdx) : '';
     const tipText = favZIdx != null
       ? (state.lang === 'ar'
@@ -1905,10 +2120,11 @@
       : t('noData');
     $('scoutTipBadge').textContent = tipText;
 
-    $('scoutProfileCard').innerHTML = `
+    const escapedNote = (shObj?.reportNote || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    $('scoutProfileCard').innerHTML = shObj ? `
       <div>
-        <div class="text-lg font-extrabold">${shObj ? `#${shObj.number} ${shObj.name}` : '—'}</div>
-        <div class="text-xs text-[var(--muted-foreground)]">${shObj ? `${shObj.pos} • ${shObj.hand === 'L' ? t('handL') : t('handR')}` : ''}</div>
+        <div class="text-lg font-extrabold">#${shObj.number} ${shObj.name}</div>
+        <div class="text-xs text-[var(--muted-foreground)]">${shObj.pos} • ${shObj.hand === 'L' ? t('handL') : t('handR')}</div>
       </div>
       <div class="grid grid-cols-2 gap-2 text-center">
         <div class="bg-[var(--content)] rounded-lg p-2 border border-[var(--card-border)]">
@@ -1926,51 +2142,58 @@
         <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">${t('shots')}:</span><strong class="tabular-nums">${st.total}</strong></div>
         <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">${t('saves')}:</span><strong class="tabular-nums text-[var(--success)]">${st.saves}</strong></div>
       </div>
-    `;
+      <div class="space-y-1.5 border-t border-[var(--card-border)] pt-2.5">
+        <label class="text-xs font-semibold text-[var(--muted-foreground)] block">${t('playerReportLabel')}</label>
+        <textarea id="scoutReportNote" rows="3" class="w-full p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs resize-none" placeholder="${t('playerReportPh')}">${escapedNote}</textarea>
+        <button type="button" id="btnSaveReportNote" data-note-sh="${shObj.id}" class="no-print w-full h-8 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer hover:opacity-90">${t('saveReportBtn')}</button>
+      </div>
+    ` : `<div class="py-10 text-center text-xs text-[var(--muted-foreground)]">${t('noShootersYet')}</div>`;
 
     // All shooters table
-    $('scoutTableBody').innerHTML = state.shooters.map(sh => {
-      const list = pool.filter(s => s.shooterId === sh.id);
-      const s = calcStats(list);
-      const zc = Array(9).fill(0);
-      list.forEach(x => { if (!x.frame && x.goalZone != null) zc[x.goalZone]++; });
-      const mz = Math.max(...zc);
-      const fz = mz > 0 ? zc.indexOf(mz) : null;
-      return `
-        <tr data-pick-shooter="${sh.id}" class="border-b border-[var(--card-border)] hover:bg-[var(--content)] cursor-pointer ${sh.id === shooterId ? 'bg-[var(--primary)]/10' : ''}">
-          <td class="py-2 px-2 font-semibold">#${sh.number} ${sh.name}</td>
-          <td class="py-2 px-2 text-[var(--muted-foreground)]">${sh.pos} • ${sh.hand === 'L' ? t('handL') : t('handR')}</td>
-          <td class="py-2 px-2 text-center tabular-nums">${s.total}</td>
-          <td class="py-2 px-2 text-center tabular-nums font-bold text-[var(--error)]">${s.goals}</td>
-          <td class="py-2 px-2 text-center tabular-nums text-[var(--success)]">${s.saves}</td>
-          <td class="py-2 px-2 text-center tabular-nums font-bold">${s.effPct}%</td>
-          <td class="py-2 px-2">${fz != null ? getGoalZoneDisplayLabel(fz) : '—'}</td>
-        </tr>
-      `;
-    }).join('');
+    $('scoutTableBody').innerHTML = state.shooters.length
+      ? state.shooters.map(sh => {
+          const list = pool.filter(s => s.shooterId === sh.id);
+          const s = calcStats(list);
+          const { favZIdx: fz } = getFavCornerAndTech(list);
+          return `
+            <tr data-pick-shooter="${sh.id}" class="border-b border-[var(--card-border)] hover:bg-[var(--content)] cursor-pointer ${sh.id === shooterId ? 'bg-[var(--primary)]/10' : ''}">
+              <td class="py-2 px-2 font-semibold">#${sh.number} ${sh.name}</td>
+              <td class="py-2 px-2 text-[var(--muted-foreground)]">${sh.pos} • ${sh.hand === 'L' ? t('handL') : t('handR')}</td>
+              <td class="py-2 px-2 text-center tabular-nums">${s.total}</td>
+              <td class="py-2 px-2 text-center tabular-nums font-bold text-[var(--error)]">${s.goals}</td>
+              <td class="py-2 px-2 text-center tabular-nums text-[var(--success)]">${s.saves}</td>
+              <td class="py-2 px-2 text-center tabular-nums font-bold">${s.effPct}%</td>
+              <td class="py-2 px-2">${fz != null ? getGoalZoneDisplayLabel(fz) : '—'}</td>
+              <td class="py-2 px-2 text-[var(--muted-foreground)] max-w-[200px] truncate">${sh.reportNote || '—'}</td>
+            </tr>
+          `;
+        }).join('')
+      : `<tr><td colspan="8" class="py-6 text-center text-[var(--muted-foreground)]">${t('noShootersYet')}</td></tr>`;
   }
 
   // ---------------- RENDER: TAB 4 GK COMPARISON ----------------
   function renderCompareTab() {
     const scope = $('cmpScope').value;
     const selA = $('cmpGKA'), selB = $('cmpGKB');
-    const prevA = selA.value || state.gks[0]?.id;
-    const prevB = selB.value || state.gks[1]?.id || state.gks[0]?.id;
+    const prevA = selA.value || state.gks[0]?.id || '';
+    const prevB = selB.value || state.gks[1]?.id || state.gks[0]?.id || '';
 
-    const optsHtml = state.gks.map(g => `<option value="${g.id}">#${g.number} ${g.name}</option>`).join('');
+    const optsHtml = state.gks.length
+      ? state.gks.map(g => `<option value="${g.id}">#${g.number} ${g.name}</option>`).join('')
+      : `<option value="">${t('noGKsYet')}</option>`;
     selA.innerHTML = optsHtml;
     selB.innerHTML = optsHtml;
     if (state.gks.some(g => g.id === prevA)) selA.value = prevA;
     if (state.gks.some(g => g.id === prevB)) selB.value = prevB;
 
     const pool = state.shots.filter(s => scope === 'all' || s.matchId === state.activeMatchId);
-    const shotsA = pool.filter(s => s.gkId === selA.value);
-    const shotsB = pool.filter(s => s.gkId === selB.value);
+    const shotsA = selA.value ? pool.filter(s => s.gkId === selA.value) : [];
+    const shotsB = selB.value ? pool.filter(s => s.gkId === selB.value) : [];
     const stA = calcStats(shotsA);
     const stB = calcStats(shotsB);
 
-    $('cmpTitleA').textContent = getGKName(selA.value);
-    $('cmpTitleB').textContent = getGKName(selB.value);
+    $('cmpTitleA').textContent = selA.value ? getGKName(selA.value) : '—';
+    $('cmpTitleB').textContent = selB.value ? getGKName(selB.value) : '—';
     $('cmpPctA').textContent = `${stA.savePct}% (${stA.saves}/${stA.sot})`;
     $('cmpPctB').textContent = `${stB.savePct}% (${stB.saves}/${stB.sot})`;
 
@@ -2008,51 +2231,56 @@
     `).join('');
   }
 
-  // ---------------- RENDER: TAB 5 DATA ----------------
+  // ---------------- RENDER: TAB 5 DATA (0 items allowed everywhere!) ----------------
   function renderDataTab() {
-    $('matchesList').innerHTML = state.matches.map(m => {
-      const ms = calcStats(state.shots.filter(s => s.matchId === m.id));
-      const isAct = m.id === state.activeMatchId;
-      return `
-        <div class="p-3 rounded-lg border ${isAct ? 'border-[var(--primary)] bg-[var(--primary)]/5' : 'border-[var(--card-border)] bg-[var(--content)]'} flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-sm font-bold truncate">${m.home} × ${m.away}</div>
-            <div class="text-xs text-[var(--muted-foreground)]">${m.date} • ${m.competition || ''} • ${ms.total} ${t('shots')} (${ms.savePct}%)</div>
+    $('matchesList').innerHTML = state.matches.length
+      ? state.matches.map(m => {
+          const ms = calcStats(state.shots.filter(s => s.matchId === m.id));
+          const isAct = m.id === state.activeMatchId;
+          return `
+            <div class="p-3 rounded-lg border ${isAct ? 'border-[var(--primary)] bg-[var(--primary)]/5' : 'border-[var(--card-border)] bg-[var(--content)]'} flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-bold truncate">${m.home} × ${m.away}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${m.date} • ${m.competition || ''} • ${ms.total} ${t('shots')} (${ms.savePct}%)</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${isAct
+                  ? `<span class="px-2 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">${t('msgActive')}</span>`
+                  : `<button data-open-match="${m.id}" class="px-2 py-1 rounded text-xs font-semibold border border-[var(--border)] bg-[var(--card)] cursor-pointer hover:opacity-80">${t('msgSetActive')}</button>`
+                }
+                <button data-del-match="${m.id}" class="px-2 py-1 rounded text-xs text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : `<div class="col-span-full py-4 text-center text-xs text-[var(--muted-foreground)]">${t('noMatchesYet')}</div>`;
+
+    $('gkRosterList').innerHTML = state.gks.length
+      ? state.gks.map(g => `
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-xs">
+            <span class="font-semibold">#${g.number} ${g.name}</span>
+            <button data-del-gk="${g.id}" class="text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            ${isAct
-              ? `<span class="px-2 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">${t('msgActive')}</span>`
-              : `<button data-open-match="${m.id}" class="px-2 py-1 rounded text-xs font-semibold border border-[var(--border)] bg-[var(--card)] cursor-pointer hover:opacity-80">${t('msgSetActive')}</button>`
-            }
-            ${state.matches.length > 1
-              ? `<button data-del-match="${m.id}" class="px-2 py-1 rounded text-xs text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>`
-              : ''
-            }
+        `).join('')
+      : `<div class="py-3 text-center text-xs text-[var(--muted-foreground)]">${t('noGKsYet')}</div>`;
+
+    $('shooterRosterList').innerHTML = state.shooters.length
+      ? state.shooters.map(s => `
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-xs">
+            <span><strong>#${s.number} ${s.name}</strong> <span class="text-[var(--muted-foreground)]">(${s.pos} • ${s.hand === 'L' ? t('handL') : t('handR')})</span></span>
+            <button data-del-sh="${s.id}" class="text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>
           </div>
-        </div>
-      `;
-    }).join('');
+        `).join('')
+      : `<div class="py-3 text-center text-xs text-[var(--muted-foreground)]">${t('noShootersYet')}</div>`;
 
-    $('gkRosterList').innerHTML = state.gks.map(g => `
-      <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-xs">
-        <span class="font-semibold">#${g.number} ${g.name}</span>
-        ${state.gks.length > 1 ? `<button data-del-gk="${g.id}" class="text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>` : ''}
-      </div>
-    `).join('');
-
-    $('shooterRosterList').innerHTML = state.shooters.map(s => `
-      <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] text-xs">
-        <span><strong>#${s.number} ${s.name}</strong> <span class="text-[var(--muted-foreground)]">(${s.pos} • ${s.hand === 'L' ? t('handL') : t('handR')})</span></span>
-        ${state.shooters.length > 1 ? `<button data-del-sh="${s.id}" class="text-[var(--error)] hover:underline cursor-pointer">${t('delete')}</button>` : ''}
-      </div>
-    `).join('');
-
-    $('tagsManageList').innerHTML = state.tags.map(tag => `
-      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)] text-xs">
-        ${tag}
-        <button data-del-tag="${tag.replace(/"/g, '&quot;')}" class="text-[var(--error)] font-bold cursor-pointer">×</button>
-      </span>
-    `).join('');
+    $('tagsManageList').innerHTML = state.tags.length
+      ? state.tags.map(tag => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)] text-xs">
+            ${tag}
+            <button data-del-tag="${tag.replace(/"/g, '&quot;')}" class="text-[var(--error)] font-bold cursor-pointer">×</button>
+          </span>
+        `).join('')
+      : `<span class="text-xs text-[var(--muted-foreground)]">${t('noTagsYet')}</span>`;
   }
 
   function renderAll() {
@@ -2187,7 +2415,11 @@
   // Shared save helper (used by Save button & Quick Mode 1-tap save)
   function saveCurrentShot(isQuick = false) {
     const m = getActiveMatch();
-    if (!m) return;
+    if (!m) {
+      showToast(t('createMatchFirst'));
+      openNewMatch();
+      return;
+    }
     const vTime = vid && vid.src ? Math.floor(vid.currentTime) : currentClockSec;
     const shot = {
       id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2375,9 +2607,87 @@
     renderAnalyticsTab();
   });
 
-  // Scouting
+  // Scouting, 1-Tap Players Board, Comparison & Reports
+  $('btnJumpToScoutBoard').addEventListener('click', () => {
+    activeTab = 'scouting';
+    renderAll();
+  });
+  $('shooterBoardChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-shchip]');
+    if (!btn) return;
+    draft.shooterId = btn.dataset.pickShchip;
+    renderRecordTab();
+  });
   $('scoutShooterSelect').addEventListener('change', renderScoutingTab);
   $('scoutScope').addEventListener('change', renderScoutingTab);
+  $('scoutPlayersBoard').addEventListener('click', (e) => {
+    const pinBtn = e.target.closest('[data-cmp-pin]');
+    if (pinBtn) {
+      e.stopPropagation();
+      const id = pinBtn.dataset.cmpPin;
+      if (selectedCmpShooters.includes(id)) {
+        selectedCmpShooters = selectedCmpShooters.filter(x => x !== id);
+      } else if (selectedCmpShooters.length < 2) {
+        selectedCmpShooters.push(id);
+      } else {
+        selectedCmpShooters = [selectedCmpShooters[1], id];
+      }
+      renderScoutingTab();
+      return;
+    }
+    const card = e.target.closest('[data-board-pick]');
+    if (!card) return;
+    $('scoutShooterSelect').value = card.dataset.boardPick;
+    renderScoutingTab();
+  });
+  $('btnClearShCmp').addEventListener('click', () => {
+    selectedCmpShooters = [];
+    renderScoutingTab();
+  });
+  $('scoutProfileCard').addEventListener('click', (e) => {
+    const saveBtn = e.target.closest('#btnSaveReportNote');
+    if (!saveBtn) return;
+    const sh = getShooter(saveBtn.dataset.noteSh);
+    if (!sh) return;
+    sh.reportNote = ($('scoutReportNote')?.value || '').trim();
+    saveState();
+    renderScoutingTab();
+    showToast(t('msgReportSaved'));
+  });
+  $('btnPrintScouting').addEventListener('click', () => {
+    activeTab = 'scouting';
+    renderAll();
+    setTimeout(() => { if (window.AndroidBridge && window.AndroidBridge.printPage) window.AndroidBridge.printPage(); else window.print(); }, 120);
+  });
+  $('btnExportShootersCSV').addEventListener('click', () => {
+    const scope = $('scoutScope').value;
+    const pool = state.shots.filter(s => scope === 'all' || s.matchId === state.activeMatchId);
+    const headers = ['Number', 'Name', 'Position', 'Hand', 'Shots', 'OnTarget', 'Goals', 'Saves', 'GoalPct', 'FavCorner', 'FavShotType', 'ReportNote'];
+    const rows = state.shooters.map(sh => {
+      const list = pool.filter(s => s.shooterId === sh.id);
+      const s = calcStats(list);
+      const f = getFavCornerAndTech(list);
+      return [
+        sh.number, sh.name, sh.pos, sh.hand,
+        s.total, s.sot, s.goals, s.saves, `${s.effPct}%`,
+        f.favZIdx != null ? getGoalZoneDisplayLabel(f.favZIdx) : '',
+        f.favTechId ? getTechLabel(f.favTechId) : '',
+        sh.reportNote || ''
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+    });
+    const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const filename = 'gkpro-players-report-' + new Date().toISOString().slice(0, 10) + '.csv';
+    if (window.AndroidBridge && window.AndroidBridge.saveTextFile) {
+      window.AndroidBridge.saveTextFile(filename, 'text/csv', csv);
+    } else {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+    showToast(t('msgExported'));
+  });
   $('scoutTableBody').addEventListener('click', (e) => {
     const tr = e.target.closest('[data-pick-shooter]');
     if (!tr) return;
@@ -2452,6 +2762,7 @@
   }
   $('btnQuickAddShooter').addEventListener('click', openQuickShooterModal);
   $('btnQmAddShooter').addEventListener('click', openQuickShooterModal);
+  $('btnBoardQuickAdd').addEventListener('click', openQuickShooterModal);
   $('btnCloseQS').addEventListener('click', closeQuickShooterModal);
   $('btnCancelQS').addEventListener('click', closeQuickShooterModal);
   $('quickShooterModal').addEventListener('click', (e) => {
@@ -2487,7 +2798,8 @@
         number: num,
         name: customName || `${t('defaultPlayerName')} #${num}`,
         pos: qsPos,
-        hand: qsHand
+        hand: qsHand,
+        reportNote: ''
       };
       state.shooters.push(sh);
       draft.shooterId = sh.id;
@@ -2496,7 +2808,7 @@
     if (navigator.vibrate) try { navigator.vibrate(20); } catch (_) {}
     closeQuickShooterModal();
     saveState();
-    renderRecordTab();
+    renderAll();
   });
 
   // Data tab management
@@ -2626,9 +2938,36 @@
   $('btnLoadDemo').addEventListener('click', () => {
     if (!confirm(t('msgConfirmDemo'))) return;
     state = createDemoState();
+    selectedCmpShooters = [];
+    draft.gkId = state.gks[0]?.id || '';
+    draft.shooterId = state.shooters[0]?.id || '';
     saveState();
     renderAll();
     showToast(t('msgImported'));
+  });
+  $('btnClearAllData').addEventListener('click', () => {
+    if (!confirm(t('msgConfirmClearAll'))) return;
+    state = {
+      lang: state.lang,
+      perspective: state.perspective,
+      gkDefaultApplied: true,
+      quickMode: state.quickMode,
+      activeMatchId: '',
+      matches: [],
+      gks: [],
+      shooters: [],
+      tags: [],
+      shots: []
+    };
+    selectedCmpShooters = [];
+    draft.gkId = '';
+    draft.shooterId = '';
+    draft.tags = [];
+    draft.note = '';
+    currentClockSec = 0;
+    saveState();
+    renderAll();
+    showToast(t('msgAllCleared'));
   });
 
   // Boot
