@@ -3,7 +3,7 @@
 برنامج احترافي لتحليل مباريات كرة اليد وحراس المرمى مستوحى من **BetterGK**، يعمل باللغتين **العربية (RTL)** و**الإنجليزية (EN)**، متاح كتطبيق **ويب مستقل** وتطبيق **أندرويد (APK) يعمل 100% بدون إنترنت**.
 
 ## تحميل تطبيق الأندرويد (APK)
-من صفحة **[Releases](https://github.com/imostafayo85/gkpro-handball-analysis/releases/latest)** يمكنك تحميل أحدث نسخة **`GKPro_Handball_Analysis_v1.2.apk`** مباشرةً.
+تحميل مباشر: **[GKPro_Handball_Analysis_v1.2.apk (169 KB)](https://github.com/imostafayo85/gkpro-handball-analysis/raw/main/releases/GKPro_Handball_Analysis_v1.2.apk)** أو عبر صفحة **[Releases](https://github.com/imostafayo85/gkpro-handball-analysis/releases)**.
 
 ## أبرز المزايا (v1.2.0)
 - **منظور الحارس كوضع افتراضي (GK View):** تطابق تام لاتجاه الزوايا (`يسار الحارس` / `يمين الحارس`) مع إمكانية التبديل لمنظور المصوّب.
